@@ -13,6 +13,8 @@ Synchronizes in real time between:
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import re
@@ -27,7 +29,7 @@ import numpy as np
 import soundfile as sf
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from pydantic import BaseModel, Field
@@ -37,8 +39,10 @@ BANKS_DIR = ROOT_DIR / "banks"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 EXPORT_DIR = ROOT_DIR / "build" / "generated"
 EMU_DIR = ROOT_DIR / "build" / "emu_studio"
+BACKUP_DIR = ROOT_DIR / "build" / "backups"
 EXPORT_DIR.mkdir(parents=True, exist_ok=True)
 (EMU_DIR / "work").mkdir(parents=True, exist_ok=True)
+BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 
 MODULE_CATALOG: dict[str, dict[str, Any]] = {
     "vco_polyblep": {
@@ -305,6 +309,154 @@ DEFAULT_SETTINGS: dict[str, Any] = {
 }
 
 
+EXAMPLE_SNIPPETS: list[dict[str, Any]] = [
+    {
+        "id": "q15_fm_op",
+        "name": "Q15 2-Op FM Operator (pi32v2 Bare-Metal)",
+        "category": "DSP / FM",
+        "language": "c",
+        "module_type": "vco_polyblep",
+        "description": "Zero-float Q15 phase-modulated FM operator ready for AC791N audio ISR.",
+        "code": (
+            "/* Q15 2-Op FM Operator (integer-only, zero FPU) */\n"
+            "static inline int32_t fm_op2_q15(uint32_t ph_c, uint32_t ph_m, int32_t idx_q10) {\n"
+            "    int32_t mod = fast_sine(ph_m);\n"
+            "    uint32_t pm = ph_c + (uint32_t)(((int64_t)mod * idx_q10) << 11);\n"
+            "    return fast_sine(pm);\n"
+            "}\n"
+        ),
+    },
+    {
+        "id": "q15_svf_filter",
+        "name": "Q15 State-Variable Filter (LP / BP / HP)",
+        "category": "DSP / Filter",
+        "language": "c",
+        "module_type": "zdf_svf",
+        "description": "Allocation-free integer Chamberlin SVF with soft saturation for AC791N.",
+        "code": (
+            "/* Q15 Chamberlin State-Variable Filter */\n"
+            "typedef struct { int32_t lp, bp; } q15_svf_t;\n"
+            "static inline int32_t q15_svf_tick(q15_svf_t *f, int32_t x, int32_t g, int32_t damp) {\n"
+            "    int32_t hp = x - f->lp - ((f->bp * damp) >> 10);\n"
+            "    f->bp = soft_sat(f->bp + ((hp * g) >> 10));\n"
+            "    f->lp = soft_sat(f->lp + ((f->bp * g) >> 10));\n"
+            "    return f->lp;\n"
+            "}\n"
+        ),
+    },
+    {
+        "id": "pathfinder_step",
+        "name": "PATHFINDER-16 Matrix Step Rule",
+        "category": "Sequencer",
+        "language": "c",
+        "module_type": "pathfinder_16",
+        "description": "Custom 4x4 Cartesian matrix traversal & scale quantizer hook.",
+        "code": (
+            "/* Custom PATHFINDER-16 Spiral Matrix Step */\n"
+            "static const uint8_t CUSTOM_SPIRAL[16] = {0,1,2,3,7,11,15,14,13,12,8,4,5,6,10,9};\n"
+            "static inline uint8_t custom_pf_cell(uint8_t step) { return CUSTOM_SPIRAL[step & 15u]; }\n"
+        ),
+    },
+    {
+        "id": "euclid_rhythm",
+        "name": "Bjorklund Euclidean Polyrhythm",
+        "category": "Sequencer",
+        "language": "c",
+        "module_type": "euclid_pulse",
+        "description": "Constant-time Euclidean trigger generator (hits, steps, rotation).",
+        "code": (
+            "/* Constant-Time Euclidean Rhythm Trigger */\n"
+            "static inline uint32_t custom_euclid(uint32_t step, uint32_t hits, uint32_t steps, uint32_t rot) {\n"
+            "    if (!steps || !hits) return 0u;\n"
+            "    uint32_t s = (step + rot) % steps;\n"
+            "    return (((s * hits) % steps) < hits) ? 1u : 0u;\n"
+            "}\n"
+        ),
+    },
+    {
+        "id": "tft_scope_widget",
+        "name": "240x240 RGB565 Custom TFT Bar Widget",
+        "category": "Hardware UI",
+        "language": "c",
+        "module_type": None,
+        "description": "Draw a high-contrast 64px canvas bar widget on the FM-1 ST7789 TFT.",
+        "code": (
+            "/* Custom 240x240 RGB565 TFT Meter Strip (fits 30,720B Dinghy pool) */\n"
+            "static void draw_custom_meter_strip(int32_t val_q10, uint16_t accent) {\n"
+            "    cv_begin(240, 24, RGB(12, 18, 30));\n"
+            "    int32_t w = (val_q10 * 224) / 1000;\n"
+            "    cv_rect(8, 6, 224, 12, RGB(26, 36, 54));\n"
+            "    if (w > 0) cv_rect(8, 6, w, 12, accent);\n"
+            "    cv_blit(0, 118);\n"
+            "}\n"
+        ),
+    },
+    {
+        "id": "midi_soft_thru",
+        "name": "USB + TRS MIDI IN/OUT & Soft Thru Hook",
+        "category": "MIDI / I/O",
+        "language": "c",
+        "module_type": "wifi_move_io",
+        "description": "Forward incoming TRS/USB MIDI notes & CC straight to USB MIDI OUT.",
+        "code": (
+            "/* MIDI Soft Thru + Velocity Scaling Hook */\n"
+            "static inline void custom_midi_thru(uint8_t status, uint8_t d1, uint8_t d2) {\n"
+            "    if (midi_thru_enabled) midi_send(status, d1, d2);\n"
+            "}\n"
+        ),
+    },
+    {
+        "id": "rust_wt_osc",
+        "name": "Rust Wavetable Morph Oscillator (no_std)",
+        "category": "Rust DSP",
+        "language": "rust",
+        "module_type": "wt_morph",
+        "description": "Allocation-free Rust wavetable morph + phase-distortion warp block.",
+        "code": (
+            "// Rust no_std Wavetable Morph Tick\n"
+            "pub fn morph_wave(phase: f32, pos: f32) -> f32 {\n"
+            "    let sine = (phase * core::f32::consts::TAU).sin();\n"
+            "    let saw = 2.0 * phase - 1.0;\n"
+            "    sine * (1.0 - pos) + saw * pos\n"
+            "}\n"
+        ),
+    },
+]
+
+
+def make_blank_project(name: str = "Untitled FM-1 Firmware") -> dict[str, Any]:
+    return ensure_project_meta(
+        {
+            "schema_version": "1.1",
+            "id": "blank-canvas",
+            "name": name,
+            "category": "Blank Canvas",
+            "author": "User",
+            "description": "Clean black modular canvas — add modules, import libraries/snippets, or ask the AI Agent to build your firmware.",
+            "bpm": 120,
+            "modules": [],
+            "cables": [],
+            "mod_matrix": [],
+            "pages": [
+                {
+                    "id": "page_1",
+                    "name": "MAIN",
+                    "accent": "#06b6d4",
+                    "knobs": {
+                        "K1": {"label": "K1", "module": "", "param": ""},
+                        "K2": {"label": "K2", "module": "", "param": ""},
+                        "K3": {"label": "K3", "module": "", "param": ""},
+                        "K4": {"label": "K4", "module": "", "param": ""},
+                    },
+                    "buttons": {"ENV": "Env", "MOD": "Mod", "FX": "FX", "PLAY": "Play", "REC": "Mutate", "SAVE": "Save"},
+                }
+            ],
+            "imported_libraries": [],
+            "custom_code": "/* Custom FM-1 Firmware DSP / UI Snippets — insert examples or edit with AI Agent */\n",
+        }
+    )
+
+
 def ensure_project_meta(project: dict[str, Any]) -> dict[str, Any]:
     ui = dict(DEFAULT_UI_CONFIG)
     ui.update(project.get("ui_config") or {})
@@ -320,6 +472,8 @@ def ensure_project_meta(project: dict[str, Any]) -> dict[str, Any]:
         sets["bpm"] = int(project["bpm"])
     project["settings"] = sets
     project["bpm"] = int(sets["bpm"])
+    project.setdefault("imported_libraries", [])
+    project.setdefault("custom_code", "/* Custom FM-1 Firmware DSP / UI Snippets */\n")
     return project
 
 
@@ -333,10 +487,66 @@ def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
         return (6, 182, 212)
 
 
+def list_libraries() -> list[dict[str, Any]]:
+    manifest_path = ROOT_DIR / "vendor" / "MANIFEST.json"
+    libs: list[dict[str, Any]] = []
+    if not manifest_path.exists():
+        return libs
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        for section in ("fm1", "vcv", "dsp", "fm1_wireless_and_ui", "fm1_recovery", "fm1_workbenches"):
+            for item in data.get(section, []):
+                if "repo" not in item:
+                    continue
+                rel_dir = item["dir"]
+                installed = (ROOT_DIR / rel_dir).exists()
+                libs.append(
+                    {
+                        "repo": item["repo"],
+                        "dir": rel_dir,
+                        "section": section,
+                        "role": item.get("role", ""),
+                        "installed": installed,
+                    }
+                )
+    except Exception:
+        pass
+    return libs
+
+
+def list_backups() -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for folder, kind in ((BACKUP_DIR, "backup"), (ROOT_DIR / "build", "build")):
+        if not folder.exists():
+            continue
+        for p in sorted(folder.glob("*.fwsc"), key=lambda f: f.stat().st_mtime, reverse=True):
+            if p.name in seen:
+                continue
+            seen.add(p.name)
+            raw = p.read_bytes()
+            items.append(
+                {
+                    "filename": p.name,
+                    "kind": kind,
+                    "bytes": len(raw),
+                    "sha256": hashlib.sha256(raw).hexdigest()[:16],
+                    "mtime": int(p.stat().st_mtime),
+                    "download_url": f"/api/firmware/restore/download/{p.name}",
+                }
+            )
+    return items
+
+
 class StudioState:
     def __init__(self) -> None:
-        self.active_bank_id: str = "vcv-modular-starter"
-        self.project: dict[str, Any] = ensure_project_meta(self._load_default_project())
+        start_blank = os.environ.get("FM1_START_BLANK", "0").strip() in ("1", "true", "yes")
+        if start_blank:
+            self.active_bank_id = "blank-canvas"
+            self.project = make_blank_project()
+        else:
+            self.active_bank_id = "vcv-modular-starter"
+            self.project = ensure_project_meta(self._load_default_project())
         self.active_page_index: int = 0
         self.active_note: int | None = None
         self.events: list[dict[str, Any]] = []
@@ -348,19 +558,7 @@ class StudioState:
         starter = BANKS_DIR / "vcv-modular-starter.fm1pack.json"
         if starter.exists():
             return json.loads(starter.read_text(encoding="utf-8"))
-        return {
-            "schema_version": "1.0",
-            "id": "default",
-            "name": "FM-1 Modular Rack",
-            "category": "Modular",
-            "author": "User",
-            "description": "Default modular firmware project",
-            "bpm": 120,
-            "modules": [],
-            "cables": [],
-            "mod_matrix": [],
-            "pages": [],
-        }
+        return make_blank_project()
 
     def record_event(self, actor: str, action: str, detail: str) -> None:
         self.events.append({"ts": round(time.time(), 2), "actor": actor, "action": action, "detail": detail})
@@ -376,6 +574,9 @@ class StudioState:
             "catalog": MODULE_CATALOG,
             "mod_sources": MOD_SOURCES,
             "banks": list_banks(),
+            "libraries": list_libraries(),
+            "snippets": EXAMPLE_SNIPPETS,
+            "backups": list_backups(),
             "events": self.events[-20:],
             "toolchain": get_toolchain_status(),
             "last_build": self.last_build,
@@ -1016,6 +1217,36 @@ async def api_plain_english_command(req: PlainEnglishReq) -> dict[str, Any]:
             await api_toggle_feature(FeatureToggleReq(feature=fkey, enabled=not disable, actor=req.actor))
             actions.append(f"{'Disabled' if disable else 'Enabled'} firmware feature '{fkey}'")
 
+    # Blank Canvas, Library Import & Snippet Insertion commands via AI Agent
+    if any(k in text for k in ("blank canvas", "black canvas", "new blank", "clear canvas", "start from scratch")):
+        await api_new_blank_project(NewProjectReq(name="Custom FM-1 Firmware", actor=req.actor))
+        actions.append("Reset workspace to Blank Black Canvas")
+    if "import" in text:
+        for lib in list_libraries():
+            short = lib["repo"].split("/")[-1].lower()
+            if short in text or lib["repo"].lower() in text:
+                await api_import_library(ImportLibraryReq(repo=lib["repo"], actor=req.actor))
+                actions.append(f"Imported library {lib['repo']}")
+    if "snippet" in text or "example" in text:
+        snip_hints = [
+            ("q15_fm_op", ("fm ", "2-op", "operator", "q15_fm")),
+            ("q15_svf_filter", ("svf", "chamberlin", "filter snippet")),
+            ("pathfinder_step", ("pathfinder", "matrix")),
+            ("euclid_rhythm", ("euclid", "bjorklund", "polyrhythm")),
+            ("tft_scope_widget", ("tft", "screen", "lcd", "widget")),
+            ("midi_soft_thru", ("midi", "thru")),
+            ("rust_wt_osc", ("rust", "wavetable", "morph")),
+        ]
+        matched_id = None
+        for sid, hints in snip_hints:
+            if sid in text or any(h in text for h in hints):
+                matched_id = sid
+                break
+        if matched_id:
+            await api_insert_snippet(InsertSnippetReq(snippet_id=matched_id, add_module=True, actor=req.actor))
+            sn_name = next((s["name"] for s in EXAMPLE_SNIPPETS if s["id"] == matched_id), matched_id)
+            actions.append(f"Inserted example snippet '{sn_name}'")
+
     # Module additions
     if "euclid" in text and not any(m["type"] == "euclid_pulse" for m in state.project["modules"]):
         await api_add_module(AddModuleReq(type="euclid_pulse", label="EUCLID", actor=req.actor))
@@ -1040,11 +1271,204 @@ async def api_plain_english_command(req: PlainEnglishReq) -> dict[str, Any]:
     if "crush" in text or "drive" in text or "distort" in text:
         await api_add_module(AddModuleReq(type="fx_drive_crush", label="DRIVE/CRUSH", actor=req.actor))
         actions.append("Added SST Drive & Bitcrusher")
+    if "vco" in text or "oscillator" in text:
+        if not any(m["type"] == "vco_polyblep" for m in state.project["modules"]):
+            await api_add_module(AddModuleReq(type="vco_polyblep", label="VCO 1", actor=req.actor))
+            actions.append("Added VCV PolyBLEP VCO")
+    if "filter" in text or "svf" in text:
+        if not any(m["type"] in ("zdf_svf", "ladder_24db") for m in state.project["modules"]):
+            await api_add_module(AddModuleReq(type="zdf_svf", label="ZDF SVF", actor=req.actor))
+            actions.append("Added ZDF State-Variable Filter")
     if not actions:
         state.record_event(req.actor, "note", f"Agent prompt logged: {req.prompt}")
         actions.append("Prompt logged to live Agent Feed (use MCP tools or Colab GPU LLM for custom DSP & UI edits)")
         await state.broadcast()
     return {"actions": actions, "state": state.snapshot()}
+
+
+class NewProjectReq(BaseModel):
+    name: str = "Untitled FM-1 Firmware"
+    actor: str = "user"
+
+
+class ImportProjectReq(BaseModel):
+    project: dict[str, Any]
+    actor: str = "user"
+
+
+class CustomCodeReq(BaseModel):
+    custom_code: str
+    actor: str = "user"
+
+
+class ImportLibraryReq(BaseModel):
+    repo: str
+    actor: str = "user"
+
+
+class InsertSnippetReq(BaseModel):
+    snippet_id: str
+    add_module: bool = True
+    actor: str = "user"
+
+
+class SaveBackupReq(BaseModel):
+    name: str = ""
+    target: str = "modular_rack"
+    actor: str = "user"
+
+
+class RestoreUploadReq(BaseModel):
+    filename: str
+    data_b64: str
+    actor: str = "user"
+
+
+@app.post("/api/project/new")
+async def api_new_blank_project(req: NewProjectReq) -> dict[str, Any]:
+    state.project = make_blank_project(req.name)
+    state.active_bank_id = "blank-canvas"
+    state.active_page_index = 0
+    state.record_event(req.actor, "new_project", f"Started Blank Black Canvas '{req.name}'")
+    await state.broadcast()
+    return {"ok": True, "state": state.snapshot()}
+
+
+@app.get("/api/project/export")
+async def api_export_project() -> JSONResponse:
+    ensure_project_meta(state.project)
+    fname = re.sub(r"[^a-zA-Z0-9._-]+", "-", state.project.get("name", "fm1-project")).strip("-").lower() or "fm1-project"
+    return JSONResponse(
+        content=state.project,
+        headers={"Content-Disposition": f'attachment; filename="{fname}.fm1proj.json"'},
+    )
+
+
+@app.post("/api/project/import")
+async def api_import_project(req: ImportProjectReq) -> dict[str, Any]:
+    proj = ensure_project_meta(dict(req.project))
+    proj.setdefault("modules", [])
+    proj.setdefault("cables", [])
+    proj.setdefault("mod_matrix", [])
+    proj.setdefault("pages", [])
+    state.project = proj
+    state.active_bank_id = str(proj.get("id", "imported-project"))
+    state.active_page_index = 0
+    state.record_event(req.actor, "import_project", f"Loaded project '{proj.get('name', 'Imported')}' ({len(proj['modules'])} modules)")
+    await state.broadcast()
+    return {"ok": True, "state": state.snapshot()}
+
+
+@app.post("/api/project/custom_code")
+async def api_save_custom_code(req: CustomCodeReq) -> dict[str, Any]:
+    ensure_project_meta(state.project)
+    state.project["custom_code"] = req.custom_code
+    state.record_event(req.actor, "custom_code", f"Updated custom firmware snippets ({len(req.custom_code)} chars)")
+    await state.broadcast()
+    return {"ok": True, "state": state.snapshot()}
+
+
+@app.get("/api/libraries")
+async def api_list_libraries() -> list[dict[str, Any]]:
+    return list_libraries()
+
+
+@app.post("/api/libraries/import")
+async def api_import_library(req: ImportLibraryReq) -> dict[str, Any]:
+    libs = list_libraries()
+    match = next((l for l in libs if l["repo"].lower() == req.repo.lower()), None)
+    if not match:
+        raise HTTPException(status_code=404, detail=f"Library '{req.repo}' not found in vendor/MANIFEST.json")
+    dest = ROOT_DIR / match["dir"]
+    if not dest.exists():
+        proc = subprocess.run(
+            ["bash", str(ROOT_DIR / "scripts" / "fetch-vendor.sh"), "--repo", match["repo"], match["dir"]],
+            cwd=str(ROOT_DIR),
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        if proc.returncode != 0:
+            raise HTTPException(status_code=500, detail=f"Library import failed: {proc.stderr or proc.stdout}")
+    ensure_project_meta(state.project)
+    if match["repo"] not in state.project["imported_libraries"]:
+        state.project["imported_libraries"].append(match["repo"])
+    state.record_event(req.actor, "import_library", f"Imported {match['repo']} -> {match['dir']}")
+    await state.broadcast()
+    return {"ok": True, "library": match, "state": state.snapshot()}
+
+
+@app.get("/api/snippets")
+async def api_list_snippets() -> list[dict[str, Any]]:
+    return EXAMPLE_SNIPPETS
+
+
+@app.post("/api/snippets/insert")
+async def api_insert_snippet(req: InsertSnippetReq) -> dict[str, Any]:
+    sn = next((s for s in EXAMPLE_SNIPPETS if s["id"] == req.snippet_id), None)
+    if not sn:
+        raise HTTPException(status_code=404, detail=f"Snippet '{req.snippet_id}' not found")
+    ensure_project_meta(state.project)
+    cur = state.project.get("custom_code", "")
+    if sn["code"].strip() not in cur:
+        state.project["custom_code"] = (cur.rstrip() + "\n\n" + sn["code"]).lstrip()
+    if req.add_module and sn.get("module_type") and sn["module_type"] in MODULE_CATALOG:
+        if not any(m["type"] == sn["module_type"] for m in state.project["modules"]):
+            await api_add_module(AddModuleReq(type=sn["module_type"], actor=req.actor))
+    state.record_event(req.actor, "insert_snippet", f"Inserted snippet '{sn['name']}'")
+    await state.broadcast()
+    return {"ok": True, "snippet": sn, "state": state.snapshot()}
+
+
+@app.get("/api/firmware/backups")
+async def api_list_backups() -> list[dict[str, Any]]:
+    return list_backups()
+
+
+@app.post("/api/firmware/backup/save")
+async def api_save_backup(req: SaveBackupReq) -> dict[str, Any]:
+    src = (
+        ROOT_DIR / "build" / "FM1_MODULAR_OPEN.fwsc"
+        if req.target == "fm1_open"
+        else ROOT_DIR / "build" / "FM1_MODULAR_RACK.fwsc"
+    )
+    if not src.exists():
+        raise HTTPException(status_code=404, detail="No compiled .fwsc found yet — click Export as Firmware first.")
+    ts = time.strftime("%Y%m%d-%H%M%S")
+    clean = re.sub(r"[^a-zA-Z0-9._-]+", "_", req.name).strip("_") if req.name else f"{src.stem}_{ts}"
+    if not clean.endswith(".fwsc"):
+        clean += ".fwsc"
+    dst = BACKUP_DIR / clean
+    shutil.copy2(src, dst)
+    state.record_event(req.actor, "backup_firmware", f"Saved restore backup {dst.name} ({dst.stat().st_size} B)")
+    await state.broadcast()
+    return {"ok": True, "filename": dst.name, "bytes": dst.stat().st_size, "state": state.snapshot()}
+
+
+@app.post("/api/firmware/restore/upload")
+async def api_upload_restore_fwsc(req: RestoreUploadReq) -> dict[str, Any]:
+    raw = base64.b64decode(req.data_b64)
+    if len(raw) < 1024:
+        raise HTTPException(status_code=400, detail="Uploaded file is too small to be a valid FM-1 .fwsc image.")
+    safe = re.sub(r"[^a-zA-Z0-9._-]+", "_", Path(req.filename).name)
+    if not safe.endswith(".fwsc"):
+        safe += ".fwsc"
+    dst = BACKUP_DIR / safe
+    dst.write_bytes(raw)
+    sha = hashlib.sha256(raw).hexdigest()[:16]
+    state.record_event(req.actor, "upload_restore", f"Loaded restore image {safe} ({len(raw)} B, sha256:{sha})")
+    await state.broadcast()
+    return {"ok": True, "filename": safe, "bytes": len(raw), "sha256": sha, "state": state.snapshot()}
+
+
+@app.get("/api/firmware/restore/download/{filename}")
+async def api_download_backup(filename: str) -> FileResponse:
+    safe = Path(filename).name
+    for folder in (BACKUP_DIR, ROOT_DIR / "build"):
+        p = folder / safe
+        if p.exists() and p.is_file():
+            return FileResponse(p, filename=safe, media_type="application/octet-stream")
+    raise HTTPException(status_code=404, detail=f"Firmware file '{safe}' not found")
 
 
 @app.get("/api/export/c", response_class=PlainTextResponse)

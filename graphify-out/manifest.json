@@ -7,10 +7,10 @@
     "ast_empty": true
   },
   ".agents/mcp_config.json": {
-    "mtime": 1797217586.5002344,
-    "seen": 1797217874.1263826,
-    "ast_hash": "7b2acc063c366fa5f5a6376981c97d5a",
-    "semantic_hash": "7b2acc063c366fa5f5a6376981c97d5a",
+    "mtime": 1797219816.3134098,
+    "seen": 1797219887.5033019,
+    "ast_hash": "daeead43a60f93bd0b936a63449ddeff",
+    "semantic_hash": "daeead43a60f93bd0b936a63449ddeff",
     "ast_empty": true
   },
   "Cargo.toml": {
@@ -103,10 +103,10 @@
     "semantic_hash": "08e67870aa5811e102a0d00cf213ff9a"
   },
   "scripts/fetch-vendor.sh": {
-    "mtime": 1797216869.772585,
-    "seen": 1797217543.1952288,
-    "ast_hash": "6cd769114b5987ca0c117d939139cf9b",
-    "semantic_hash": "6cd769114b5987ca0c117d939139cf9b"
+    "mtime": 1797219418.8510666,
+    "seen": 1797219887.5057075,
+    "ast_hash": "75c03211b0f5ad15a2a5fb701f3ab37d",
+    "semantic_hash": "75c03211b0f5ad15a2a5fb701f3ab37d"
   },
   "scripts/launch-vcv-rack.sh": {
     "mtime": 1797216698.3843753,
@@ -115,10 +115,10 @@
     "semantic_hash": "2768e9b891d2dcf0f62675738ef0d3dc"
   },
   "scripts/setup-env.sh": {
-    "mtime": 1797217586.5082352,
-    "seen": 1797217874.1290958,
-    "ast_hash": "91f8764712b205b65250d65967593317",
-    "semantic_hash": "91f8764712b205b65250d65967593317"
+    "mtime": 1797219843.6840627,
+    "seen": 1797219887.5062652,
+    "ast_hash": "745aa8238fce25701d5df070df2afea9",
+    "semantic_hash": "745aa8238fce25701d5df070df2afea9"
   },
   "scripts/start-studio.sh": {
     "mtime": 1797210201.6883104,
@@ -139,10 +139,10 @@
     "semantic_hash": "a5f41b8d0c364da4e4ce08116a52d9ee"
   },
   "studio/server.py": {
-    "mtime": 1797217315.6026511,
-    "seen": 1797217543.1962526,
-    "ast_hash": "a9bdeb270bb746c307969a501efd2cd9",
-    "semantic_hash": "a9bdeb270bb746c307969a501efd2cd9"
+    "mtime": 1797219773.50534,
+    "seen": 1797219887.506769,
+    "ast_hash": "d15837fcd869724f91fb8d35d66aed36",
+    "semantic_hash": "d15837fcd869724f91fb8d35d66aed36"
   },
   ".agents/skills/fm1-modular-dev/SKILL.md": {
     "mtime": 1797211403.0365875,
@@ -193,9 +193,9 @@
     "semantic_hash": ""
   },
   "scripts/colab_suite.py": {
-    "mtime": 1797218195.39354,
-    "seen": 1797218295.4374466,
-    "ast_hash": "9a7d1904c2019a3061d0534268d22627",
-    "semantic_hash": "9a7d1904c2019a3061d0534268d22627"
+    "mtime": 1797219705.6951816,
+    "seen": 1797219887.5056353,
+    "ast_hash": "b6c1174c62a4b30a825c4c24ee529063",
+    "semantic_hash": "b6c1174c62a4b30a825c4c24ee529063"
   }
 }

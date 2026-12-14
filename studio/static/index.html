@@ -148,34 +148,46 @@
 <header>
   <div class="brand">
     <span style="font-size:18px;">🎛️</span>
-    <span>FM-1 MODULAR STUDIO</span>
-    <span class="badge">VCV RACK × FM-1 OPEN</span>
-    <span id="wsBadge" class="badge">Connecting…</span>
+    <span>FM-1 FIRMWARE DESIGN SUITE</span>
+    <span class="badge">BLANK CANVAS × VCV × AI</span>
+    <span id="wsBadge" class="badge">Loading…</span>
   </div>
   <div class="tabs">
-    <button class="tab active" onclick="switchTab('rack', this)">Modular Rack</button>
-    <button class="tab" onclick="switchTab('matrix', this)">Mod Matrix &amp; Flow</button>
-    <button class="tab" onclick="switchTab('pages', this)">FM-1 Pages &amp; Mapping</button>
-    <button class="tab" onclick="switchTab('uidesign', this)">🎨 UI &amp; Settings</button>
-    <button class="tab" onclick="switchTab('banks', this)">128-Slot Librarian</button>
-    <button class="tab" onclick="switchTab('code', this)">Build .fwsc &amp; fm1-emu</button>
+    <button class="tab active" data-tab="rack" onclick="switchTab('rack', this)">⬛ Canvas &amp; Rack</button>
+    <button class="tab" data-tab="libs" onclick="switchTab('libs', this)">📚 Libraries &amp; Snippets</button>
+    <button class="tab" data-tab="uidesign" onclick="switchTab('uidesign', this)">🎨 UI &amp; Settings</button>
+    <button class="tab" data-tab="matrix" onclick="switchTab('matrix', this)">Mod Matrix</button>
+    <button class="tab" data-tab="pages" onclick="switchTab('pages', this)">Pages &amp; Knobs</button>
+    <button class="tab" data-tab="banks" onclick="switchTab('banks', this)">Banks</button>
+    <button class="tab" data-tab="code" onclick="switchTab('code', this)">🔄 Export, Update &amp; Restore</button>
   </div>
 </header>
 
+<div class="toolbar" style="background:#090c12;border-bottom:1px solid #1e293b;padding:6px 14px;">
+  <button onclick="newBlankCanvas()" title="Start fresh on a blank black canvas">⬛ New Blank Canvas</button>
+  <button onclick="document.getElementById('loadProjInput').click()">📂 Load Project</button>
+  <input id="loadProjInput" type="file" accept=".json,.fm1proj.json,.fm1pack.json" style="display:none;" onchange="loadProjectFile(this)" />
+  <a href="/api/project/export" download><button>💾 Export Project</button></a>
+  <button onclick="switchTabById('libs')">📚 Import Library / Snippets</button>
+  <button class="primary" onclick="quickExportFirmware()">⚙️ Export as Firmware (.fwsc)</button>
+  <button onclick="switchTabById('code')">🔄 Update &amp; Restore FM-1</button>
+  <span id="suiteStatus" style="font-size:11px;color:var(--muted);margin-left:auto;">Ready — build on the black canvas or ask the AI Agent →</span>
+</div>
+
 <div class="workspace">
   <div class="main">
-    <!-- TAB 1: MODULAR RACK -->
+    <!-- TAB 1: MODULAR BLACK CANVAS & RACK -->
     <div id="view-rack" class="view active" style="padding-top:0;">
       <div class="toolbar">
         <span style="font-size:12px;color:var(--muted);font-weight:600;">Add Module:</span>
         <select id="addModSelect"></select>
-        <button class="primary" onclick="addSelectedModule()">+ Add to Rack</button>
+        <button class="primary" onclick="addSelectedModule()">+ Add to Canvas</button>
         <button onclick="initAudio(); playTestChord()">▶ Audition Chord</button>
         <button onclick="stopAudio()">■ Stop</button>
         <span id="patchHint" style="font-size:11px;color:var(--muted);margin-left:auto;">Click OUT → IN to cable, or drag ◆ mod pills onto any parameter.</span>
       </div>
       <div id="modBar" class="mod-bar"></div>
-      <div class="rack-wrap" style="margin-top:10px;">
+      <div class="rack-wrap" style="margin-top:10px;background:#04060a;background-image:radial-gradient(#1e293b 1px, transparent 1px);background-size:20px 20px;">
         <div id="rackRails" class="rack-rails"></div>
         <div id="cablesBar" class="cables-bar"></div>
       </div>
@@ -330,13 +342,47 @@
       </div>
     </div>
 
-    <!-- TAB 5: BUILD .FWSC FIRMWARE, CODEGEN & FM1-EMU -->
+    <!-- TAB 1B: LIBRARIES & EXAMPLE SNIPPETS IMPORTER -->
+    <div id="view-libs" class="view">
+      <div class="toolbar">
+        <span style="font-size:12px;color:var(--muted);font-weight:700;">📚 Import Open-Source Libraries &amp; DSP/UI Snippets:</span>
+        <input id="libSearch" placeholder="Filter libraries (e.g. dexed, vcv, daisysp, braids, airwindows)…" style="flex:1;min-width:220px;" oninput="renderLibrariesAndSnippets()" />
+        <select id="libCategory" onchange="renderLibrariesAndSnippets()">
+          <option value="all">All Categories</option>
+          <option value="vcv">VCV Rack 2 Modules</option>
+          <option value="dsp">Audio DSP &amp; FM Engines</option>
+          <option value="fm1">FM-1 Firmware &amp; Templates</option>
+          <option value="fm1_wireless_and_ui">Wi-Fi, Move &amp; TFT UI</option>
+          <option value="fm1_recovery">Recovery &amp; Bootloaders</option>
+        </select>
+      </div>
+      <div class="grid2" style="margin-top:12px;">
+        <div class="card">
+          <h4 style="margin:0 0 8px;">🧩 Example Firmware Snippets (Click to Insert)</h4>
+          <div id="snippetsList" style="display:flex;flex-direction:column;gap:8px;max-height:360px;overflow:auto;"></div>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h4 style="margin:0;">📝 Custom Project DSP / UI Snippet Buffer</h4>
+            <button class="primary" onclick="saveCustomCode()">💾 Save Snippets</button>
+          </div>
+          <textarea id="customCodeBox" style="width:100%;min-height:280px;background:#05070c;color:#a5f3fc;border:1px solid var(--border);border-radius:6px;padding:10px;font-family:monospace;font-size:11px;resize:vertical;"></textarea>
+          <div id="importedLibsPills" style="display:flex;flex-wrap:wrap;gap:6px;font-size:11px;"></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:12px;">
+        <h4 style="margin:0 0 8px;">📦 Open-Source Libraries Catalog (Cloned On Demand in Colab / Cloud)</h4>
+        <div id="librariesGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;max-height:340px;overflow:auto;"></div>
+      </div>
+    </div>
+
+    <!-- TAB 5: EXPORT AS FIRMWARE (.FWSC), FM1-EMU, HARDWARE UPDATE & RESTORE TOOL -->
     <div id="view-code" class="view">
       <div class="toolbar">
-        <button class="primary" onclick="buildFirmware('modular_rack')">⚙️ Build FM1_MODULAR_RACK.fwsc</button>
-        <button onclick="buildFirmware('fm1_open')">⚙️ Build FM1_MODULAR_OPEN.fwsc</button>
-        <button class="primary" onclick="runEmulatorTest()">🧪 Run fm1-emu (WAV + 240×240 LCD)</button>
-        <button onclick="refreshCode()">↻ Refresh C/Rust</button>
+        <button class="primary" onclick="buildFirmware('modular_rack')">⚙️ Export FM1_MODULAR_RACK.fwsc</button>
+        <button onclick="buildFirmware('fm1_open')">⚙️ Export FM1_MODULAR_OPEN.fwsc</button>
+        <button class="primary" onclick="runEmulatorTest()">🧪 Test on fm1-emu (WAV + LCD)</button>
+        <button onclick="saveFirmwareBackup()">💾 Save Restore Snapshot</button>
         <a id="dlFwsc" href="/api/firmware/download/modular_rack" style="display:none;"><button class="primary">⬇ Download .fwsc</button></a>
         <span id="midiStatus" class="badge">MIDI: Idle</span>
       </div>
@@ -344,18 +390,37 @@
 
       <div class="grid2" style="margin-bottom:12px;">
         <div class="card">
+          <h4 style="margin:0 0 8px;">🔌 FM-1 Hardware Update &amp; Restore Tool (WebMIDI + Rescue)</h4>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+            <button class="primary" onclick="connectWebMidi()">🎹 1. Connect USB-C FM-1 (WebMIDI)</button>
+            <button class="primary" onclick="flashSelectedFwscWebMidi()">⚡ 2. Update / Flash Selected .fwsc</button>
+            <button onclick="document.getElementById('restoreFwscInput').click()">📂 Upload Backup .fwsc</button>
+            <input id="restoreFwscInput" type="file" accept=".fwsc" style="display:none;" onchange="uploadRestoreFwsc(this)" />
+          </div>
+          <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:6px;">Active Firmware / Restore Image:
+            <select id="backupSelect" style="width:100%;margin-top:3px;"></select>
+          </label>
+          <div style="background:#080b10;border:1px solid var(--border);border-radius:6px;height:12px;overflow:hidden;margin-bottom:6px;">
+            <div id="flashProgressBar" style="height:100%;width:0%;background:linear-gradient(90deg,#06b6d4,#10b981);transition:width 0.15s;"></div>
+          </div>
+          <div id="flashStatusText" style="font-size:11px;color:#94a3b8;margin-bottom:8px;">Connect FM-1 over USB-C in Chrome/Edge, or download .fwsc and use CLI flasher/rescue below.</div>
+          <div id="backupsList" style="display:flex;flex-direction:column;gap:5px;max-height:130px;overflow:auto;"></div>
+          <pre style="margin:8px 0 0;font-size:10px;max-height:95px;color:#cbd5e1;"># Linux/Mac/Win CLI Update &amp; Recovery Rescue (Hold OCT- on power-on for Rescue Mode):
+python3 vendor/fm1/fm1-custom-fw/fm1_flasher.py build/FM1_MODULAR_RACK.fwsc
+python3 vendor/fm1/recovery/fm1_rescue.py --restore build/backups/&lt;backup&gt;.fwsc</pre>
+        </div>
+
+        <div class="card">
           <h4 style="margin:0 0 8px;">Real <code>fm1-emu</code> 240×240 Hardware Screen &amp; Audio</h4>
           <div style="display:flex;gap:12px;align-items:flex-start;">
             <img id="emuLcdImg" width="160" height="160" style="border:1px solid var(--border);border-radius:6px;background:#05070c;image-rendering:pixelated;display:none;" />
             <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
               <audio id="emuAudio" controls style="width:100%;display:none;"></audio>
-              <pre id="emuOut" style="margin:0;max-height:140px;">Click "Build FM1_MODULAR_RACK.fwsc" then "Run fm1-emu"…</pre>
+              <pre id="emuOut" style="margin:0;max-height:140px;">Click "Export FM1_MODULAR_RACK.fwsc" then "Test on fm1-emu"…</pre>
             </div>
           </div>
-        </div>
-        <div class="card">
-          <h4 style="margin:0 0 8px;">Firmware Build Report (<code>pi32v2</code>)</h4>
-          <pre id="buildOut" style="margin:0;max-height:170px;">Ready to compile your live modular rack into a flashable .fwsc package…</pre>
+          <h4 style="margin:10px 0 6px;">Firmware Build Report (<code>pi32v2</code>)</h4>
+          <pre id="buildOut" style="margin:0;max-height:125px;">Ready to compile your custom canvas into a flashable .fwsc package…</pre>
         </div>
       </div>
 
@@ -497,31 +562,59 @@ function playTestChord() {
   [60, 64, 67, 71].forEach((n, i) => setTimeout(() => playNote(n, 0.9), i * 65));
 }
 
+let MIDI_ACCESS = null;
+
+function switchTabById(id) {
+  const btn = document.querySelector(`.tab[data-tab="${id}"]`);
+  if (btn) switchTab(id, btn);
+}
+
 async function api(path, method = 'GET', body = null) {
   const opts = { method, headers: { 'Content-Type': 'application/json' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const ct = res.headers.get('content-type') || '';
   if (!res.ok) throw new Error(await res.text());
-  return ct.includes('application/json') ? res.json() : res.text();
+  const data = ct.includes('application/json') ? await res.json() : await res.text();
+  if (data && typeof data === 'object' && data.state) {
+    STATE = data.state;
+    renderAll();
+  }
+  return data;
+}
+
+async function refreshState() {
+  try {
+    STATE = await api('/api/state');
+    const b = document.getElementById('wsBadge');
+    if (b && b.textContent !== 'Live Sync') { b.textContent = 'HTTP Live'; b.className = 'badge ok'; }
+    renderAll();
+  } catch (e) {
+    console.warn('refreshState retry:', e);
+  }
 }
 
 function connectWS() {
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  WS = new WebSocket(`${proto}://${location.host}/ws`);
-  WS.onopen = () => {
-    const b = document.getElementById('wsBadge');
-    b.textContent = 'Live Sync'; b.className = 'badge ok';
-  };
-  WS.onmessage = (ev) => {
-    const msg = JSON.parse(ev.data);
-    if (msg.data) { STATE = msg.data; renderAll(); }
-  };
-  WS.onclose = () => {
-    const b = document.getElementById('wsBadge');
-    b.textContent = 'Reconnecting…'; b.className = 'badge';
-    setTimeout(connectWS, 1500);
-  };
+  try {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    WS = new WebSocket(`${proto}://${location.host}/ws`);
+    WS.onopen = () => {
+      const b = document.getElementById('wsBadge');
+      b.textContent = 'Live Sync'; b.className = 'badge ok';
+    };
+    WS.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.data) { STATE = msg.data; renderAll(); }
+    };
+    WS.onclose = () => {
+      const b = document.getElementById('wsBadge');
+      b.textContent = STATE ? 'HTTP Live' : 'Reconnecting…';
+      b.className = STATE ? 'badge ok' : 'badge';
+      setTimeout(connectWS, 4000);
+    };
+  } catch {
+    refreshState();
+  }
 }
 
 function renderAll() {
@@ -546,9 +639,31 @@ function renderAll() {
       return `<span class="mod-pill" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${src}')">${src}${cnt ? ` (${cnt})` : ''}</span>`;
     }).join('');
 
-  // Rack modules
+  // Rack modules (or Blank Black Canvas Launchpad when empty!)
   const rails = document.getElementById('rackRails');
   rails.innerHTML = '';
+  if (!STATE.project.modules.length) {
+    rails.innerHTML = `
+      <div style="width:100%;min-height:330px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;">
+        <div style="font-size:28px;">⬛</div>
+        <div style="font-size:16px;font-weight:700;color:#f8fafc;">Blank FM-1 Firmware Canvas</div>
+        <div style="font-size:12px;color:#94a3b8;max-width:520px;">Start building your custom M-VAVE FM-1 firmware from scratch — add modular DSP blocks below, import open-source VCV/FM libraries &amp; example snippets, or tell the AI Agent what to build!</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">
+          <button class="primary" onclick="quickAddMod('vco_polyblep','VCO 1')">+ PolyBLEP VCO</button>
+          <button class="primary" onclick="quickAddMod('wt_morph','WT MORPH')">+ Wavetable Osc</button>
+          <button class="primary" onclick="quickAddMod('zdf_svf','ZDF SVF')">+ ZDF Filter</button>
+          <button class="primary" onclick="quickAddMod('pathfinder_16','PATHFINDER')">+ Pathfinder-16</button>
+          <button onclick="quickAddMod('euclid_pulse','EUCLID')">+ Euclid Rhythm</button>
+          <button onclick="quickAddMod('wifi_move_io','WIFI/MOVE')">+ Wi-Fi / Move I/O</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">
+          <button onclick="switchTabById('libs')">📚 Import Libraries &amp; Snippets</button>
+          <button onclick="switchTabById('uidesign')">🎨 Design 240×240 TFT UI</button>
+          <button onclick="loadBank('vcv-modular-starter')">⚡ Load VCV Starter</button>
+          <button onclick="loadBank('pathfinder-generative-live')">🧬 Load Pathfinder Live</button>
+        </div>
+      </div>`;
+  }
   STATE.project.modules.forEach(mod => {
     const spec = STATE.catalog[mod.type] || { inputs: ['IN'], outputs: ['OUT'], param_ranges: {} };
     const el = document.createElement('div');
@@ -828,6 +943,8 @@ function renderUiSettings() {
       </label>`;
     }).join('');
   }
+  renderLibrariesAndSnippets();
+  renderBackups();
 }
 
 async function applyThemePreset(val) {
@@ -1147,6 +1264,213 @@ function drawFm1Screen() {
   requestAnimationFrame(drawFm1Screen);
 }
 
+function setSuiteStatus(msg) {
+  const el = document.getElementById('suiteStatus');
+  if (el) el.textContent = msg;
+}
+
+async function quickAddMod(type, label) {
+  await api('/api/modules/add', 'POST', { type, label, actor: 'user-canvas' });
+  setSuiteStatus(`Added ${label} to canvas`);
+}
+
+async function newBlankCanvas() {
+  const name = prompt('New FM-1 Firmware Project Name:', 'Custom FM-1 Firmware') || 'Custom FM-1 Firmware';
+  await api('/api/project/new', 'POST', { name, actor: 'user' });
+  switchTabById('rack');
+  setSuiteStatus(`Started Blank Black Canvas: ${name}`);
+}
+
+async function loadProjectFile(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  try {
+    const proj = JSON.parse(await file.text());
+    await api('/api/project/import', 'POST', { project: proj, actor: 'user-load' });
+    setSuiteStatus(`Loaded project "${proj.name || file.name}"`);
+    switchTabById('rack');
+  } catch (e) {
+    alert('Failed to load project JSON: ' + e.message);
+  } finally {
+    input.value = '';
+  }
+}
+
+async function quickExportFirmware() {
+  switchTabById('code');
+  await buildFirmware('modular_rack');
+  setSuiteStatus('Exported FM1_MODULAR_RACK.fwsc — ready to download or flash!');
+}
+
+function renderLibrariesAndSnippets() {
+  if (!STATE) return;
+  const q = (document.getElementById('libSearch')?.value || '').toLowerCase();
+  const cat = document.getElementById('libCategory')?.value || 'all';
+  const imported = new Set(STATE.project?.imported_libraries || []);
+
+  const sl = document.getElementById('snippetsList');
+  if (sl) {
+    sl.innerHTML = (STATE.snippets || []).map(sn => `
+      <div style="border:1px solid var(--border);border-radius:6px;padding:8px;background:#0c111b;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <strong style="font-size:12px;">${sn.name}</strong>
+          <span class="badge">${sn.category}</span>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin:4px 0 6px;">${sn.description}</div>
+        <button class="primary" onclick="insertSnippet('${sn.id}')">+ Insert Snippet${sn.module_type ? ' & Module' : ''}</button>
+      </div>`).join('');
+  }
+
+  const box = document.getElementById('customCodeBox');
+  if (box && document.activeElement !== box) {
+    box.value = STATE.project?.custom_code || '';
+  }
+
+  const pills = document.getElementById('importedLibsPills');
+  if (pills) {
+    pills.innerHTML = imported.size
+      ? '<span style="color:var(--muted);font-weight:700;">Linked in Project:</span> ' +
+        Array.from(imported).map(r => `<span class="badge ok">✓ ${r}</span>`).join('')
+      : '<span style="color:var(--muted);">No libraries linked yet — click Import below or ask the AI Agent.</span>';
+  }
+
+  const lg = document.getElementById('librariesGrid');
+  if (lg) {
+    const libs = (STATE.libraries || []).filter(l => {
+      if (cat !== 'all' && l.section !== cat) return false;
+      if (q && !(l.repo.toLowerCase().includes(q) || l.role.toLowerCase().includes(q))) return false;
+      return true;
+    });
+    lg.innerHTML = libs.map(l => {
+      const linked = imported.has(l.repo);
+      return `<div style="border:1px solid ${linked ? 'var(--ok)' : 'var(--border)'};border-radius:6px;padding:8px;background:#0d121d;display:flex;flex-direction:column;gap:5px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+          <strong style="font-size:11px;color:#e2e8f0;">${l.repo}</strong>
+          <span class="badge ${l.installed ? 'ok' : ''}">${l.installed ? 'Local' : 'Cloud'}</span>
+        </div>
+        <div style="font-size:10px;color:var(--muted);flex:1;">${l.role}</div>
+        <button class="${linked ? '' : 'primary'}" onclick="importLibrary('${l.repo}', this)">${linked ? '✓ Imported' : (l.installed ? '+ Link to Project' : '⬇ Clone & Import')}</button>
+      </div>`;
+    }).join('') || '<div style="color:var(--muted);font-size:12px;">No libraries matched your filter.</div>';
+  }
+}
+
+async function importLibrary(repo, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = 'Importing…'; }
+  setSuiteStatus(`Importing ${repo}…`);
+  try {
+    await api('/api/libraries/import', 'POST', { repo, actor: 'user-lib' });
+    setSuiteStatus(`Imported library ${repo}`);
+  } catch (e) {
+    alert('Library import error: ' + e.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function insertSnippet(id) {
+  await api('/api/snippets/insert', 'POST', { snippet_id: id, add_module: true, actor: 'user-snippet' });
+  setSuiteStatus(`Inserted example snippet '${id}' into project`);
+}
+
+async function saveCustomCode() {
+  const code = document.getElementById('customCodeBox')?.value || '';
+  await api('/api/project/custom_code', 'POST', { custom_code: code, actor: 'user-code' });
+  setSuiteStatus('Saved custom firmware snippets');
+}
+
+function renderBackups() {
+  if (!STATE) return;
+  const backups = STATE.backups || [];
+  const sel = document.getElementById('backupSelect');
+  if (sel) {
+    const prev = sel.value;
+    sel.innerHTML = backups.map(b =>
+      `<option value="${b.download_url}">${b.filename} (${(b.bytes/1024).toFixed(1)} KB • ${b.kind} • sha:${b.sha256})</option>`
+    ).join('') || '<option value="">No .fwsc firmware built or uploaded yet</option>';
+    if (prev && backups.some(b => b.download_url === prev)) sel.value = prev;
+  }
+  const list = document.getElementById('backupsList');
+  if (list) {
+    list.innerHTML = backups.map(b => `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 8px;background:#0d121d;border:1px solid var(--border);border-radius:5px;font-size:11px;">
+        <span><strong>${b.filename}</strong> <span style="color:var(--muted);">(${(b.bytes/1024).toFixed(1)} KB • ${b.sha256})</span></span>
+        <a href="${b.download_url}" download><button style="padding:3px 8px;font-size:11px;">⬇ Download</button></a>
+      </div>`).join('') || '<div style="font-size:11px;color:var(--muted);">Export a firmware or upload a backup .fwsc to populate the restore list.</div>';
+  }
+}
+
+async function saveFirmwareBackup() {
+  const name = prompt('Backup snapshot name (leave blank for timestamp):', '') || '';
+  try {
+    const res = await api('/api/firmware/backup/save', 'POST', { name, target: 'modular_rack', actor: 'user-backup' });
+    setSuiteStatus(`Saved restore backup: ${res.filename}`);
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+async function uploadRestoreFwsc(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  try {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < buf.length; i += 8192) {
+      bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+    }
+    const res = await api('/api/firmware/restore/upload', 'POST', { filename: file.name, data_b64: btoa(bin), actor: 'user-restore' });
+    setSuiteStatus(`Loaded restore .fwsc: ${res.filename} (${res.bytes} B)`);
+  } catch (e) {
+    alert('Restore upload failed: ' + e.message);
+  } finally {
+    input.value = '';
+  }
+}
+
+async function flashSelectedFwscWebMidi() {
+  const statusEl = document.getElementById('flashStatusText');
+  const bar = document.getElementById('flashProgressBar');
+  const url = document.getElementById('backupSelect')?.value;
+  if (!url) { alert('Export a .fwsc firmware or upload a restore .fwsc first!'); return; }
+  if (!navigator.requestMIDIAccess) {
+    statusEl.textContent = 'WebMIDI not supported in this browser/iframe — open in a full Chrome/Edge tab or download .fwsc and use CLI flasher.';
+    return;
+  }
+  try {
+    MIDI_ACCESS = MIDI_ACCESS || await navigator.requestMIDIAccess({ sysex: true });
+    const outputs = Array.from(MIDI_ACCESS.outputs.values());
+    const fm1Out = outputs.find(o => /fm-?1|m-?vave|jieli/i.test(o.name || '')) || outputs[0];
+    if (!fm1Out) {
+      statusEl.textContent = 'No USB-MIDI FM-1 device detected. Plug in FM-1 over USB-C and click Connect USB-C FM-1.';
+      return;
+    }
+    statusEl.textContent = `Fetching ${url} and streaming OTA SysEx chunks to ${fm1Out.name}…`;
+    const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+    const chunkSize = 240;
+    const total = Math.ceil(bytes.length / chunkSize);
+    for (let i = 0; i < total; i++) {
+      const slice = bytes.subarray(i * chunkSize, (i + 1) * chunkSize);
+      const packed = [0xF0, 0x7D, 0x46, 0x4D, 0x03, (i >> 7) & 0x7F, i & 0x7F];
+      for (let j = 0; j < slice.length; j++) {
+        packed.push((slice[j] >> 4) & 0x0F, slice[j] & 0x0F);
+      }
+      packed.push(0xF7);
+      fm1Out.send(packed);
+      if (i % 16 === 0 || i === total - 1) {
+        const pct = Math.round(((i + 1) / total) * 100);
+        bar.style.width = pct + '%';
+        statusEl.textContent = `Flashing ${fm1Out.name}: ${pct}% (${i + 1}/${total} frames)`;
+        await new Promise(r => setTimeout(r, 4));
+      }
+    }
+    statusEl.textContent = `Done! Streamed ${bytes.length} bytes to ${fm1Out.name}. Wait for FM-1 reboot (or use CLI flasher if bootloader expects native USB OTA).`;
+  } catch (e) {
+    statusEl.textContent = 'WebMIDI flash error: ' + e.message;
+  }
+}
+
+refreshState();
 connectWS();
 drawFm1Screen();
 </script>

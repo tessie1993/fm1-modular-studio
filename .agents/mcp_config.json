@@ -40,6 +40,11 @@
       "args": ["/home/antigravity/tessie1993/fm1-modular-studio/graphify-out/graph.json"],
       "description": "Graphify codebase knowledge graph MCP server for instant architectural queries, caller/callee tracing, symbol lookup, and blast-radius analysis across fm1-modular-studio."
     },
+    "context7": {
+      "command": "npx",
+      "args": ["-y", "@upstash/context7-mcp@latest"],
+      "description": "Upstash Context7 MCP server for live, version-accurate documentation and code examples across Python, Rust, C++, FastAPI, Colab, and audio DSP libraries."
+    },
     "google-developer-knowledge": {
       "url": "https://developerknowledge.googleapis.com/mcp",
       "description": "Official Google Developer Knowledge MCP server for Google Cloud, Colab, Android, Firebase, and Antigravity docs."

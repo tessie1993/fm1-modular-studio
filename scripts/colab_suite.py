@@ -102,7 +102,7 @@ def stop_studio() -> None:
     _STUDIO_PROC = None
 
 
-def start_studio(port: int = STUDIO_PORT, restart: bool = False) -> str:
+def start_studio(port: int = STUDIO_PORT, restart: bool = False, start_blank: bool = True) -> str:
     """Start FM-1 Modular Studio server in the background and wait until /api/state responds."""
     global _STUDIO_PROC
     base_url = f"http://127.0.0.1:{port}"
@@ -117,6 +117,7 @@ def start_studio(port: int = STUDIO_PORT, restart: bool = False) -> str:
 
     env = os.environ.copy()
     env["FM1_STUDIO_PORT"] = str(port)
+    env["FM1_START_BLANK"] = "1" if start_blank else "0"
     log_path = Path("/tmp/fm1_studio.log")
     _STUDIO_PROC = subprocess.Popen(
         ["python3", str(ROOT_DIR / "studio" / "server.py")],
@@ -131,7 +132,8 @@ def start_studio(port: int = STUDIO_PORT, restart: bool = False) -> str:
             return base_url
         except Exception:
             time.sleep(0.25)
-    raise RuntimeError(f"FM-1 Studio failed to start on port {port}. Check {log_path}.")
+    tail = log_path.read_text(encoding="utf-8", errors="ignore")[-1200:] if log_path.exists() else ""
+    raise RuntimeError(f"FM-1 Studio failed to start on port {port}.\nLog:\n{tail}")
 
 
 def studio_request(path: str, method: str = "GET", body: dict[str, Any] | None = None, port: int = STUDIO_PORT) -> Any:
@@ -287,15 +289,51 @@ def launch_design_deck_widgets(port: int = STUDIO_PORT) -> Any:
         for k, v in feats.items()
     }
 
-    prompt_tb = w.Text(
-        placeholder="e.g. purple synthwave UI, pathfinder view, 132 bpm, enable wifi link, add tape delay",
-        description="AI Prompt:",
-        layout=w.Layout(width="78%"),
+    libs = snap.get("libraries") or []
+    snippets = snap.get("snippets") or []
+    lib_dd = w.Dropdown(
+        options=[(f"{l['repo']} ({'local' if l['installed'] else 'cloud'})", l["repo"]) for l in libs] or [("asb2m10/dexed", "asb2m10/dexed")],
+        description="Library:",
+        layout=w.Layout(width="55%"),
     )
-    ai_btn = w.Button(description="✨ Apply AI", button_style="primary")
+    lib_btn = w.Button(description="📚 Import Library", button_style="warning")
+    sn_dd = w.Dropdown(
+        options=[(f"{s['name']} [{s['category']}]", s["id"]) for s in snippets] or [("Q15 2-Op FM", "q15_fm_op")],
+        description="Snippet:",
+        layout=w.Layout(width="55%"),
+    )
+    sn_btn = w.Button(description="🧩 Insert Snippet", button_style="info")
+
+    prompt_tb = w.Text(
+        placeholder="e.g. blank canvas, import dexed, insert fm snippet, purple UI, pathfinder view, 132 bpm",
+        description="AI Agent:",
+        layout=w.Layout(width="76%"),
+    )
+    ai_btn = w.Button(description="✨ Run AI Agent", button_style="primary")
+    blank_btn = w.Button(description="⬛ New Blank Canvas")
     apply_btn = w.Button(description="💾 Apply UI & Settings", button_style="info")
-    build_btn = w.Button(description="⚙️ Build .fwsc & Emulate", button_style="success")
+    build_btn = w.Button(description="⚙️ Export .fwsc & Emulate", button_style="success")
+    backup_btn = w.Button(description="🔄 Save Restore Backup")
     out = w.Output()
+
+    def _on_blank(_: Any) -> None:
+        with out:
+            clear_output(wait=True)
+            studio_request("/api/project/new", "POST", {"name": "Custom FM-1 Firmware", "actor": "colab-deck"}, port=port)
+            print("Reset workspace to Blank Black Canvas! Add modules, import libraries/snippets, or ask the AI Agent.")
+
+    def _on_lib(_: Any) -> None:
+        with out:
+            clear_output(wait=True)
+            print(f"Importing {lib_dd.value}...")
+            res = studio_request("/api/libraries/import", "POST", {"repo": lib_dd.value, "actor": "colab-deck"}, port=port)
+            print(f"Imported {res['library']['repo']} -> {res['library']['dir']}")
+
+    def _on_snip(_: Any) -> None:
+        with out:
+            clear_output(wait=True)
+            res = studio_request("/api/snippets/insert", "POST", {"snippet_id": sn_dd.value, "add_module": True, "actor": "colab-deck"}, port=port)
+            print(f"Inserted snippet: {res['snippet']['name']}")
 
     def _on_apply(_: Any) -> None:
         with out:
@@ -322,13 +360,13 @@ def launch_design_deck_widgets(port: int = STUDIO_PORT) -> Any:
             )
             for fk, cb in feat_checks.items():
                 studio_request("/api/features/toggle", "POST", {"feature": fk, "enabled": cb.value, "actor": "colab-deck"}, port=port)
-            print(f"Synced UI ({tname}, {vp_dd.value}, {meter_dd.value}), {bpm_sl.value} BPM, {move_dd.value}, and features to Studio!")
+            print(f"Synced UI ({tname}, {vp_dd.value}, {meter_dd.value}), {bpm_sl.value} BPM, {move_dd.value}, and features!")
 
     def _on_ai(_: Any) -> None:
         with out:
             clear_output(wait=True)
             if not prompt_tb.value.strip():
-                print("Type a plain-English firmware/UI/feature prompt first.")
+                print("Type a plain-English firmware/UI/library/snippet prompt first.")
                 return
             res = studio_request("/api/agent/command", "POST", {"prompt": prompt_tb.value, "actor": "colab-ai-deck"}, port=port)
             print("AI Actions:", json.dumps(res.get("actions", []), indent=2))
@@ -338,24 +376,37 @@ def launch_design_deck_widgets(port: int = STUDIO_PORT) -> Any:
             clear_output(wait=True)
             print("Compiling FM1_MODULAR_RACK.fwsc and running fm1-emu...")
             res = build_and_emulate(port=port)
-            print(f"Built {res['build']['fwsc']} ({res['build']['bytes']} B) | WAV peak={res['wav'].get('peak')}")
+            print(f"Exported {res['build']['fwsc']} ({res['build']['bytes']} B) | WAV peak={res['wav'].get('peak')}")
             for p in res["lcd_pngs"]:
                 display(IPImage(p))
             if res["wav"].get("path"):
                 display(Audio(res["wav"]["path"]))
 
+    def _on_backup(_: Any) -> None:
+        with out:
+            clear_output(wait=True)
+            res = studio_request("/api/firmware/backup/save", "POST", {"target": "modular_rack", "actor": "colab-deck"}, port=port)
+            drv = backup_to_drive()
+            print(f"Saved restore snapshot: {res['filename']} ({res['bytes']} B) | Drive copies: {drv['copied']}")
+
+    blank_btn.on_click(_on_blank)
+    lib_btn.on_click(_on_lib)
+    sn_btn.on_click(_on_snip)
     apply_btn.on_click(_on_apply)
     ai_btn.on_click(_on_ai)
     build_btn.on_click(_on_build)
+    backup_btn.on_click(_on_backup)
 
     deck = w.VBox(
         [
-            w.HTML("<h3>🎛️ FM-1 Firmware Design Deck (Live Synced with Studio &amp; .fwsc Builder)</h3>"),
+            w.HTML("<h3>⬛ FM-1 Visual Firmware Design Deck (Blank Canvas • AI • Libraries • Snippets • Export &amp; Restore)</h3>"),
             w.HBox([prompt_tb, ai_btn]),
+            w.HBox([lib_dd, lib_btn]),
+            w.HBox([sn_dd, sn_btn]),
             w.HBox([w.VBox([theme_dd, vp_dd, meter_dd]), w.VBox([bpm_sl, poly_dd, midi_sl, move_dd])]),
             w.HTML("<b>Firmware Features:</b>"),
             w.GridBox(list(feat_checks.values()), layout=w.Layout(grid_template_columns="repeat(3, 220px)")),
-            w.HBox([apply_btn, build_btn]),
+            w.HBox([blank_btn, apply_btn, build_btn, backup_btn]),
             out,
         ]
     )

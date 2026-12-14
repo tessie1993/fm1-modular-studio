@@ -20,10 +20,11 @@
    - Official VCV Rack 2 Linux x64 binary (`~/.local/bin/vcv-rack`), Rack SDK, full Rack source, 646-plugin Library index (5,434 modules / 442 open-source repos), and 14 flagship open-source module packs.
    - Authenticates headless with `VCV_EMAIL` / `VCV_PASSWORD` (or `VCV_LIBRARY_TOKEN`) stored as Antigravity environment secrets into `~/.local/share/Rack2/settings.json` (never committed to git).
 4. **MCP Servers, Graphify Knowledge Graph & Antigravity Skills (`.agents/mcp_config.json`, `.agents/skills/`, `graphify-out/`)**:
-   - **8 MCP servers**: `graphify` (`~/.local/bin/graphify-mcp` over `graphify-out/graph.json`), `fm1-modular-studio`, `fm1-open-workbench` (`vendor/fm1/fm1-workbench/mcp_server/fm1_mcp.py`), `playwright-ui` (`@playwright/mcp`), `shadcn-ui`, `colab-mcp`, `gitkraken`, and `google-developer-knowledge`.
+   - **9 MCP servers**: `graphify` (`~/.local/bin/graphify-mcp`), `context7` (`@upstash/context7-mcp`), `colab-mcp` (`googlecolab/colab-mcp`), `fm1-modular-studio`, `fm1-open-workbench`, `playwright-ui` (`@playwright/mcp`), `shadcn-ui`, `gitkraken`, and `google-developer-knowledge`.
    - **3 Antigravity skills**: `fm1-modular-dev`, `ui-design-studio`, and `graphify-fm1-studio` (plus native Graphify `.agents/rules/graphify.md` & git hooks).
-5. **GPU-Accelerated Google Colab Workspace (`notebooks/FM1_Modular_Studio_Colab.ipynb`)**:
-   - Configured with `accelerator: "GPU"` (T4/L4/A100), optional **Ollama local GPU AI Agent** wired directly into **FM-1 Modular Studio's `🎨 UI & Settings` tab** (`serve_kernel_port_as_iframe(8765)`), **VCV Rack 2 Desktop** live in Colab (`Xvfb` + `noVNC`), **interactive `fm1-emu`**, **VCVRack/library Explorer** (646 plugins / 5,434 modules), and **Antigravity CLI (`agy`) + Colab MCP**.
+5. **Blank-Canvas Visual Firmware Suite in Google Colab (`notebooks/FM1_Modular_Studio_Colab.ipynb`) + Colab CLI**:
+   - Boots in ~30s via `scripts/setup-env.sh --colab-fast` on CPU or GPU (T4/L4/A100), starts on a **Blank Black Canvas**, supports **Load/Export Project**, **On-Demand Library & Example Snippets Importer**, **native `google.colab.ai` / Ollama GPU AI Agent**, **Export as Firmware (`.fwsc`)**, and a **WebMIDI + Rescue Hardware Update & Restore Tool**.
+   - Control remote Colab GPU runtimes from terminal via `google-colab-cli` (`colab new -s fm1 --gpu T4`, `colab upload`, `colab run`, `colab ls`, `colab sessions`) or bridge directly via `colab-mcp`.
 6. **Hardware Specs & Scraped Community Feature Matrix (`docs/`)**:
    - [`docs/FM1_HARDWARE_SPECS_AND_MAPPING.md`](docs/FM1_HARDWARE_SPECS_AND_MAPPING.md) — JieLi AC791N chipset, flash map, GPIO/SPI1/ALNK0 pinouts, 27 keys, 14 buttons, 7 encoders, 41 LED IDs, Wi-Fi `wl30` MMIO, MIDI/SysEx, and Move bridge mappings.
    - [`docs/FM1_COMMUNITY_FEATURES_MATRIX.md`](docs/FM1_COMMUNITY_FEATURES_MATRIX.md) — Scraped feature comparison across open-source FM-1 community firmwares.
