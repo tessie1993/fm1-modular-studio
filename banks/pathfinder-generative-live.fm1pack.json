@@ -1,0 +1,96 @@
+{
+  "schema_version": "1.0",
+  "id": "pathfinder-generative-live",
+  "name": "Pathfinder-16 Generative + Move Live",
+  "category": "Generative / Live",
+  "author": "FM-1 Modular Studio",
+  "description": "4x4 Pathfinder-16 Cartesian matrix sequencer + Euclid Harmonic Seed driving PolyBLEP VCO, Wavetable Morph, ZDF SVF, and Tape Delay with MIDI IN/OUT, Wi-Fi Link, and Move bridge.",
+  "bpm": 124,
+  "modules": [
+    {
+      "id": "pf_1",
+      "type": "pathfinder_16",
+      "label": "PATHFINDER 16",
+      "hp": 14,
+      "color": "#a855f7",
+      "params": { "path": 1, "scale": 0, "swing": 0.15, "mutate": 0.2 }
+    },
+    {
+      "id": "euc_1",
+      "type": "euclid_pulse",
+      "label": "EUCLID SEED",
+      "hp": 12,
+      "color": "#10b981",
+      "params": { "hits": 5, "steps": 16, "rotate": 0, "density": 0.65 }
+    },
+    {
+      "id": "wt_1",
+      "type": "wt_morph",
+      "label": "WT MORPH",
+      "hp": 12,
+      "color": "#06b6d4",
+      "params": { "wt_pos": 0.42, "warp": 0.3, "unison": 0.28, "level": 0.8 }
+    },
+    {
+      "id": "svf_1",
+      "type": "zdf_svf",
+      "label": "ZDF SVF",
+      "hp": 10,
+      "color": "#f59e0b",
+      "params": { "cutoff": 1450, "resonance": 0.48, "drive": 1.6, "mode": 0 }
+    },
+    {
+      "id": "fx_1",
+      "type": "tape_delay",
+      "label": "TAPE DLY",
+      "hp": 10,
+      "color": "#ec4899",
+      "params": { "time_ms": 240, "feedback": 0.46, "mix": 0.32, "tone": 0.6 }
+    },
+    {
+      "id": "io_1",
+      "type": "wifi_move_io",
+      "label": "IO/WIFI/MOVE",
+      "hp": 12,
+      "color": "#f59e0b",
+      "params": { "wifi_rx": 1, "link_sync": 1, "bpm": 124, "move_mode": 1 }
+    }
+  ],
+  "cables": [
+    { "id": "c1", "from_module": "pf_1", "from_port": "VOCT", "to_module": "wt_1", "to_port": "VOCT", "color": "#c084fc" },
+    { "id": "c2", "from_module": "pf_1", "from_port": "MIDI_OUT", "to_module": "io_1", "to_port": "MIDI_IN", "color": "#f59e0b" },
+    { "id": "c3", "from_module": "euc_1", "from_port": "TRIG", "to_module": "pf_1", "to_port": "CLK", "color": "#34d399" },
+    { "id": "c4", "from_module": "wt_1", "from_port": "OUT", "to_module": "svf_1", "to_port": "IN", "color": "#22d3ee" },
+    { "id": "c5", "from_module": "svf_1", "from_port": "LP", "to_module": "fx_1", "to_port": "IN_L", "color": "#fbbf24" }
+  ],
+  "mod_matrix": [
+    { "source": "LFO1", "target_module": "svf_1", "target_param": "cutoff", "amount": 0.42 },
+    { "source": "MACRO1", "target_module": "pf_1", "target_param": "path", "amount": 0.5 }
+  ],
+  "pages": [
+    {
+      "id": "page_osc",
+      "name": "OSC / WT",
+      "accent": "#06b6d4",
+      "knobs": {
+        "K1": { "module": "wt_1", "param": "wt_pos", "label": "WT POS" },
+        "K2": { "module": "wt_1", "param": "warp", "label": "WARP" },
+        "K3": { "module": "svf_1", "param": "cutoff", "label": "CUTOFF" },
+        "K4": { "module": "svf_1", "param": "resonance", "label": "RESO" }
+      },
+      "buttons": { "SEQ": "Pathfinder-16", "PLAY": "Run Clock", "REC": "Mutate Grid", "GLO": "IO/Wi-Fi/Move" }
+    },
+    {
+      "id": "page_pf",
+      "name": "PATHFINDER 16",
+      "accent": "#a855f7",
+      "knobs": {
+        "K1": { "module": "pf_1", "param": "path", "label": "PATH" },
+        "K2": { "module": "pf_1", "param": "scale", "label": "SCALE" },
+        "K3": { "module": "pf_1", "param": "swing", "label": "SWING" },
+        "K4": { "module": "pf_1", "param": "mutate", "label": "MUTATE" }
+      },
+      "buttons": { "SEQ": "Euclid+Seed", "PLAY": "Start/Stop", "REC": "Mutate Now", "GLO": "IO/Wi-Fi/Move" }
+    }
+  ]
+}

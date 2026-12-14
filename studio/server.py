@@ -15,12 +15,14 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
 from pathlib import Path
 from typing import Any
 
+import httpx
 import numpy as np
 import soundfile as sf
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
@@ -199,15 +201,142 @@ MODULE_CATALOG: dict[str, dict[str, Any]] = {
             "mix": [0.0, 1.0],
         },
     },
+    "pathfinder_16": {
+        "name": "Pathfinder-16 Matrix Seq",
+        "category": "Generative Seq",
+        "source": "firmware/rack_src/fm1_modular_rack.c :: PF_PATHS",
+        "hp": 14,
+        "color": "#a855f7",
+        "inputs": ["CLK", "ROOT_MIDI", "MUTATE_TRG"],
+        "outputs": ["VOCT", "GATE", "VELO", "MIDI_OUT"],
+        "default_params": {"path": 1, "scale": 0, "swing": 0.15, "mutate": 0.2},
+        "param_ranges": {
+            "path": [0, 7],
+            "scale": [0, 5],
+            "swing": [0.0, 0.5],
+            "mutate": [0.0, 1.0],
+        },
+    },
+    "euclid_pulse": {
+        "name": "Euclid + Harmonic Seed",
+        "category": "Generative Seq",
+        "source": "firmware/rack_src/fm1_modular_rack.c :: euclid_hit",
+        "hp": 12,
+        "color": "#10b981",
+        "inputs": ["CLK", "RESET"],
+        "outputs": ["TRIG", "CHORD_CV", "MIDI_OUT"],
+        "default_params": {"hits": 5, "steps": 16, "rotate": 0, "density": 0.65},
+        "param_ranges": {
+            "hits": [1, 16],
+            "steps": [4, 16],
+            "rotate": [0, 15],
+            "density": [0.0, 1.0],
+        },
+    },
+    "mod_sculptor": {
+        "name": "Mod-Sculptor & Chaos",
+        "category": "Modulator",
+        "source": "crates/fm1-dsp-core/src/lib.rs",
+        "hp": 10,
+        "color": "#8b5cf6",
+        "inputs": ["CLK", "SYNC"],
+        "outputs": ["CURVE_CV", "CHAOS_X", "CHAOS_Y"],
+        "default_params": {"rate": 1.5, "curve": 0.5, "chaos": 0.35, "smooth": 0.2},
+        "param_ranges": {
+            "rate": [0.05, 16.0],
+            "curve": [0.0, 1.0],
+            "chaos": [0.0, 1.0],
+            "smooth": [0.0, 1.0],
+        },
+    },
+    "wifi_move_io": {
+        "name": "MIDI I/O · Wi-Fi · Move Bridge",
+        "category": "Hardware I/O",
+        "source": "vendor/fm1/guru-600/firmware/bsp/chip/fm1_wifi.h & vendor/fm1/wireless-move/remoteFM14Move",
+        "hp": 12,
+        "color": "#f59e0b",
+        "inputs": ["MIDI_IN", "TRS_IN", "WIFI_RX"],
+        "outputs": ["MIDI_OUT", "LINK_CLK", "MOVE_CC"],
+        "default_params": {"wifi_rx": 1, "link_sync": 1, "bpm": 120, "move_mode": 1},
+        "param_ranges": {
+            "wifi_rx": [0, 1],
+            "link_sync": [0, 1],
+            "bpm": [40, 240],
+            "move_mode": [0, 2],
+        },
+    },
 }
 
 MOD_SOURCES = ["ENV1", "LFO1", "MACRO1", "MACRO2", "MACRO3", "MACRO4", "NOTE", "VELO", "RAND"]
 
 
+DEFAULT_UI_CONFIG: dict[str, Any] = {
+    "theme_name": "Cyber Cyan",
+    "accent_hex": "#06b6d4",
+    "bg_hex": "#070a12",
+    "viewport": "scope",        # scope | pathfinder | euclid | spectrum
+    "meter_style": "bars",      # bars | blocks | needle
+    "header_badge": "WF+LK",
+    "show_midi_strip": True,
+}
+
+DEFAULT_FEATURES: dict[str, bool] = {
+    "pathfinder_16": True,
+    "euclid_seed": True,
+    "mod_sculptor": True,
+    "midi_io": True,
+    "midi_soft_thru": True,
+    "wifi_rx": True,
+    "link_sync": True,
+    "move_bridge": True,
+    "tape_delay": True,
+    "drive_crush": True,
+}
+
+DEFAULT_SETTINGS: dict[str, Any] = {
+    "bpm": 120,
+    "polyphony": 4,
+    "midi_in_ch": 1,
+    "midi_out_ch": 1,
+    "move_mode": "MOVE:DUAL",   # STANDALONE | MOVE:DUAL | MOVE:CTRL
+    "sample_rate": 44100,
+    "lcd_brightness": 90,
+    "master_gain": 0.85,
+}
+
+
+def ensure_project_meta(project: dict[str, Any]) -> dict[str, Any]:
+    ui = dict(DEFAULT_UI_CONFIG)
+    ui.update(project.get("ui_config") or {})
+    project["ui_config"] = ui
+
+    feats = dict(DEFAULT_FEATURES)
+    feats.update(project.get("features") or {})
+    project["features"] = feats
+
+    sets = dict(DEFAULT_SETTINGS)
+    sets.update(project.get("settings") or {})
+    if "bpm" in project and "bpm" not in (project.get("settings") or {}):
+        sets["bpm"] = int(project["bpm"])
+    project["settings"] = sets
+    project["bpm"] = int(sets["bpm"])
+    return project
+
+
+def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
+    h = (hex_color or "#06b6d4").lstrip("#")
+    if len(h) != 6:
+        return (6, 182, 212)
+    try:
+        return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+    except ValueError:
+        return (6, 182, 212)
+
+
 class StudioState:
     def __init__(self) -> None:
         self.active_bank_id: str = "vcv-modular-starter"
-        self.project: dict[str, Any] = self._load_default_project()
+        self.project: dict[str, Any] = ensure_project_meta(self._load_default_project())
         self.active_page_index: int = 0
         self.active_note: int | None = None
         self.events: list[dict[str, Any]] = []
@@ -238,6 +367,7 @@ class StudioState:
         self.events = self.events[-60:]
 
     def snapshot(self) -> dict[str, Any]:
+        ensure_project_meta(self.project)
         return {
             "active_bank_id": self.active_bank_id,
             "active_page_index": self.active_page_index,
@@ -296,13 +426,22 @@ def get_toolchain_status() -> dict[str, Any]:
         "colab_cli_ready": bool(shutil.which("colab") or (Path.home() / ".local/bin/colab").exists()),
         "agy_cli_ready": bool(shutil.which("agy") or (Path.home() / ".local/bin/agy").exists()),
         "gitkraken_cli_ready": bool(shutil.which("gk") or (Path.home() / ".local/bin/gk").exists()),
+        "gpu_available": bool(shutil.which("nvidia-smi")),
+        "gpu_llm_url": os.environ.get("FM1_AGENT_LLM_URL", ""),
     }
 
 
 def generate_c_header(project: dict[str, Any]) -> str:
+    ensure_project_meta(project)
+    ui = project["ui_config"]
+    feats = project["features"]
+    sets = project["settings"]
+    tr, tg, tb = _hex_to_rgb(ui.get("accent_hex", "#06b6d4"))
+    move_map = {"STANDALONE": 0, "MOVE:DUAL": 1, "MOVE:CTRL": 2}
+    move_code = move_map.get(str(sets.get("move_mode", "MOVE:DUAL")).upper(), 1)
     lines = [
         "/* Auto-generated by FM-1 Modular Studio */",
-        f"/* Pack: {project.get('name', 'FM-1 Modular')} | BPM: {project.get('bpm', 120)} */",
+        f"/* Pack: {project.get('name', 'FM-1 Modular')} | BPM: {sets['bpm']} | UI Theme: {ui['theme_name']} */",
         "#pragma once",
         "#include <stdint.h>",
         "",
@@ -310,6 +449,20 @@ def generate_c_header(project: dict[str, Any]) -> str:
         f"#define FM1_MODULAR_CABLE_COUNT  {len(project.get('cables', []))}",
         f"#define FM1_MODULAR_MOD_COUNT    {len(project.get('mod_matrix', []))}",
         f"#define FM1_MODULAR_PAGE_COUNT   {len(project.get('pages', []))}",
+        "",
+        "/* Firmware UI Designer & Global Settings */",
+        f"#define FM1_UI_THEME_R           {tr}u",
+        f"#define FM1_UI_THEME_G           {tg}u",
+        f"#define FM1_UI_THEME_B           {tb}u",
+        f"#define FM1_DEFAULT_BPM          {max(40, min(240, int(sets['bpm'])))}u",
+        f"#define FM1_DEFAULT_MIDI_CH      {max(0, min(15, int(sets['midi_in_ch']) - 1))}u",
+        f"#define FM1_DEFAULT_WIFI_RX      {1 if feats.get('wifi_rx', True) else 0}u",
+        f"#define FM1_DEFAULT_LINK_SYNC    {1 if feats.get('link_sync', True) else 0}u",
+        f"#define FM1_DEFAULT_MIDI_THRU    {1 if feats.get('midi_soft_thru', True) else 0}u",
+        f"#define FM1_DEFAULT_MOVE_MODE    {move_code}u",
+        f"#define FM1_FEAT_PATHFINDER      {1 if feats.get('pathfinder_16', True) else 0}u",
+        f"#define FM1_FEAT_EUCLID          {1 if feats.get('euclid_seed', True) else 0}u",
+        f"#define FM1_FEAT_TAPE_DELAY      {1 if feats.get('tape_delay', True) else 0}u",
         "",
         "typedef struct {",
         "    const char* id;",
@@ -347,7 +500,7 @@ def generate_c_header(project: dict[str, Any]) -> str:
     lines.append("static const fm1_page_desc_t FM1_HARDWARE_PAGES[] = {")
     for pg in project.get("pages", []):
         knobs = pg.get("knobs", {})
-        k = [knobs.get(f"K{i}", {}).get("label", f"K{i}")[:8] for i in range(1, 5)]
+        k = [knobs.get(f"K{i}", {}).get("label", f"K{i}")[:6] for i in range(1, 5)]
         lines.append(
             f'    {{ "{pg.get("name", "PAGE")[:14]}", "{k[0]}", "{k[1]}", "{k[2]}", "{k[3]}" }},'
         )
@@ -669,11 +822,130 @@ async def api_update_page(req: PageUpdateReq) -> dict[str, Any]:
     return {"page": pg, "state": state.snapshot()}
 
 
+class UiDesignReq(BaseModel):
+    theme_name: str | None = None
+    accent_hex: str | None = None
+    bg_hex: str | None = None
+    viewport: str | None = None
+    meter_style: str | None = None
+    header_badge: str | None = None
+    show_midi_strip: bool | None = None
+    actor: str = "user"
+
+
+class FeatureToggleReq(BaseModel):
+    feature: str
+    enabled: bool
+    actor: str = "user"
+
+
+class SettingsUpdateReq(BaseModel):
+    bpm: int | None = None
+    polyphony: int | None = None
+    midi_in_ch: int | None = None
+    midi_out_ch: int | None = None
+    move_mode: str | None = None
+    sample_rate: int | None = None
+    lcd_brightness: int | None = None
+    master_gain: float | None = None
+    actor: str = "user"
+
+
+@app.post("/api/ui/design")
+async def api_design_ui(req: UiDesignReq) -> dict[str, Any]:
+    ensure_project_meta(state.project)
+    ui = state.project["ui_config"]
+    updates = req.model_dump(exclude={"actor"}, exclude_none=True)
+    ui.update(updates)
+    if req.accent_hex and state.project.get("pages"):
+        state.project["pages"][state.active_page_index]["accent"] = req.accent_hex
+    state.record_event(req.actor, "design_ui", f"UI -> {ui['theme_name']} ({ui['accent_hex']}, view={ui['viewport']})")
+    await state.broadcast()
+    return {"ui_config": ui, "state": state.snapshot()}
+
+
+@app.post("/api/features/toggle")
+async def api_toggle_feature(req: FeatureToggleReq) -> dict[str, Any]:
+    ensure_project_meta(state.project)
+    state.project["features"][req.feature] = bool(req.enabled)
+    state.record_event(req.actor, "feature_toggle", f"Feature '{req.feature}' -> {'ON' if req.enabled else 'OFF'}")
+    await state.broadcast()
+    return {"features": state.project["features"], "state": state.snapshot()}
+
+
+@app.post("/api/settings/update")
+async def api_update_settings(req: SettingsUpdateReq) -> dict[str, Any]:
+    ensure_project_meta(state.project)
+    sets = state.project["settings"]
+    updates = req.model_dump(exclude={"actor"}, exclude_none=True)
+    sets.update(updates)
+    if "bpm" in updates:
+        state.project["bpm"] = int(updates["bpm"])
+    state.record_event(req.actor, "settings", f"Updated settings: {updates}")
+    await state.broadcast()
+    return {"settings": sets, "state": state.snapshot()}
+
+
 @app.post("/api/agent/command")
 async def api_plain_english_command(req: PlainEnglishReq) -> dict[str, Any]:
+    ensure_project_meta(state.project)
     text = req.prompt.lower().strip()
     actions: list[str] = []
-    if "dual" in text or "analog" in text or "brass" in text:
+
+    # Optional Colab GPU local LLM planner (Ollama / OpenAI-compatible endpoint)
+    llm_url = os.environ.get("FM1_AGENT_LLM_URL", "").strip()
+    if llm_url:
+        try:
+            model = os.environ.get("FM1_AGENT_LLM_MODEL", "qwen2.5:3b")
+            sys_msg = (
+                "Return ONLY compact JSON with optional keys: theme_name, accent_hex, viewport "
+                "(scope|pathfinder|euclid|spectrum), meter_style (bars|blocks|needle), bpm (int), "
+                "move_mode (STANDALONE|MOVE:DUAL|MOVE:CTRL), features (dict[str,bool]), add_modules (list[str])."
+            )
+            async with httpx.AsyncClient(timeout=12.0) as client:
+                r = await client.post(
+                    llm_url,
+                    json={
+                        "model": model,
+                        "messages": [
+                            {"role": "system", "content": sys_msg},
+                            {"role": "user", "content": req.prompt},
+                        ],
+                        "stream": False,
+                    },
+                )
+                if r.status_code == 200:
+                    body = r.json()
+                    content = (
+                        body.get("message", {}).get("content")
+                        or body.get("choices", [{}])[0].get("message", {}).get("content", "")
+                    )
+                    m_json = re.search(r"\{.*\}", content, re.S)
+                    if m_json:
+                        plan = json.loads(m_json.group(0))
+                        ui_keys = {k: plan[k] for k in ("theme_name", "accent_hex", "viewport", "meter_style") if k in plan}
+                        if ui_keys:
+                            await api_design_ui(UiDesignReq(**ui_keys, actor="colab-gpu-agent"))
+                            actions.append(f"GPU Agent UI -> {ui_keys}")
+                        set_keys = {k: plan[k] for k in ("bpm", "move_mode", "polyphony", "midi_in_ch") if k in plan}
+                        if set_keys:
+                            await api_update_settings(SettingsUpdateReq(**set_keys, actor="colab-gpu-agent"))
+                            actions.append(f"GPU Agent settings -> {set_keys}")
+                        for fk, fv in (plan.get("features") or {}).items():
+                            await api_toggle_feature(FeatureToggleReq(feature=fk, enabled=bool(fv), actor="colab-gpu-agent"))
+                            actions.append(f"GPU Agent feature {fk}={'ON' if fv else 'OFF'}")
+                        for mt in plan.get("add_modules") or []:
+                            if mt in MODULE_CATALOG:
+                                await api_add_module(AddModuleReq(type=mt, actor="colab-gpu-agent"))
+                                actions.append(f"GPU Agent added module {mt}")
+        except Exception:
+            pass
+
+    # Deterministic fast UI / Feature / Settings / Rack command parser (works offline + with GPU agent)
+    if "pathfinder" in text or "generative" in text or "matrix" in text:
+        await api_load_bank("pathfinder-generative-live", actor=req.actor)
+        actions.append("Loaded Pathfinder-16 + Euclid + Move Live pack")
+    elif "dual" in text or "analog" in text or "brass" in text:
         await api_load_bank("dual-sync-analog-brass", actor=req.actor)
         actions.append("Loaded Dual-Sync Analog Poly-Mod Brass pack")
     elif "wavetable" in text or "bass" in text or "wobble" in text:
@@ -682,6 +954,80 @@ async def api_plain_english_command(req: PlainEnglishReq) -> dict[str, Any]:
     elif "starter" in text or "reset" in text or "vcv" in text:
         await api_load_bank("vcv-modular-starter", actor=req.actor)
         actions.append("Loaded VCV Rack 2 Starter Modular pack")
+
+    # UI Designer commands
+    theme_map = [
+        (("purple", "violet", "synthwave", "neon"), ("Synth Violet", "#a855f7")),
+        (("green", "lime", "acid", "emerald"), ("Acid Lime", "#10b981")),
+        (("amber", "orange", "gold", "warm"), ("Studio Amber", "#f59e0b")),
+        (("red", "crimson", "rose"), ("Crimson Synth", "#f43f5e")),
+        (("cyan", "blue", "cyber"), ("Cyber Cyan", "#06b6d4")),
+        (("mono", "white", "oled"), ("Mono OLED", "#e2e8f0")),
+    ]
+    for keywords, (tname, thex) in theme_map:
+        if any(k in text for k in keywords):
+            await api_design_ui(UiDesignReq(theme_name=tname, accent_hex=thex, actor=req.actor))
+            actions.append(f"Set 240x240 UI theme to {tname} ({thex})")
+            break
+    for vp in ("pathfinder", "euclid", "spectrum", "scope"):
+        if f"{vp} view" in text or f"viewport {vp}" in text or (vp in ("spectrum", "scope") and vp in text):
+            await api_design_ui(UiDesignReq(viewport=vp, actor=req.actor))
+            actions.append(f"Set 240x240 viewport widget to {vp}")
+            break
+    if "block" in text and ("meter" in text or "ui" in text):
+        await api_design_ui(UiDesignReq(meter_style="blocks", actor=req.actor))
+        actions.append("Set K1-K4 meter style to segmented blocks")
+    elif "needle" in text or "dial" in text:
+        await api_design_ui(UiDesignReq(meter_style="needle", actor=req.actor))
+        actions.append("Set K1-K4 meter style to rotary needle dials")
+
+    # Settings commands (BPM, MIDI channel, Move mode, Polyphony)
+    m_bpm = re.search(r"\b(?:bpm|tempo)\s*(?:to|=)?\s*(\d{2,3})\b|\b(\d{2,3})\s*bpm\b", text)
+    if m_bpm:
+        bpm_val = max(40, min(240, int(m_bpm.group(1) or m_bpm.group(2))))
+        await api_update_settings(SettingsUpdateReq(bpm=bpm_val, actor=req.actor))
+        actions.append(f"Set firmware tempo to {bpm_val} BPM")
+    m_ch = re.search(r"\bmidi\s*(?:ch|channel)\s*(\d{1,2})\b", text)
+    if m_ch:
+        ch_val = max(1, min(16, int(m_ch.group(1))))
+        await api_update_settings(SettingsUpdateReq(midi_in_ch=ch_val, midi_out_ch=ch_val, actor=req.actor))
+        actions.append(f"Set MIDI IN/OUT channel to {ch_val}")
+    if "move" in text and "ctrl" in text:
+        await api_update_settings(SettingsUpdateReq(move_mode="MOVE:CTRL", actor=req.actor))
+        actions.append("Switched Move bridge to MOVE:CTRL mode")
+    elif "move" in text and "dual" in text:
+        await api_update_settings(SettingsUpdateReq(move_mode="MOVE:DUAL", actor=req.actor))
+        actions.append("Switched Move bridge to MOVE:DUAL mode")
+    elif "standalone" in text:
+        await api_update_settings(SettingsUpdateReq(move_mode="STANDALONE", actor=req.actor))
+        actions.append("Switched Move bridge to STANDALONE mode")
+
+    # Feature toggles
+    disable = any(w in text for w in ("disable", "turn off", "off ", "remove"))
+    for kw, fkey in (
+        ("wifi", "wifi_rx"),
+        ("link", "link_sync"),
+        ("thru", "midi_soft_thru"),
+        ("move", "move_bridge"),
+        ("euclid", "euclid_seed"),
+        ("pathfinder", "pathfinder_16"),
+    ):
+        if kw in text and any(w in text for w in ("enable", "disable", "turn on", "turn off", "toggle")):
+            await api_toggle_feature(FeatureToggleReq(feature=fkey, enabled=not disable, actor=req.actor))
+            actions.append(f"{'Disabled' if disable else 'Enabled'} firmware feature '{fkey}'")
+
+    # Module additions
+    if "euclid" in text and not any(m["type"] == "euclid_pulse" for m in state.project["modules"]):
+        await api_add_module(AddModuleReq(type="euclid_pulse", label="EUCLID", actor=req.actor))
+        actions.append("Added Euclid + Seed Polyrhythm Generator")
+    if "sculptor" in text or "shaper" in text:
+        await api_add_module(AddModuleReq(type="mod_sculptor", label="SCULPTOR", actor=req.actor))
+        actions.append("Added Mod-Sculptor Envelope/LFO Shaper")
+    if ("move" in text or "wifi" in text or "wireless" in text) and not any(
+        m["type"] == "wifi_move_io" for m in state.project["modules"]
+    ):
+        await api_add_module(AddModuleReq(type="wifi_move_io", label="WIFI/MOVE", actor=req.actor))
+        actions.append("Added Wi-Fi / MIDI / Move Hardware Bridge")
     if "ladder" in text and not any(m["type"] == "ladder_24db" for m in state.project["modules"]):
         await api_add_module(AddModuleReq(type="ladder_24db", label="24dB LADDER", actor=req.actor))
         actions.append("Added 24dB Transistor Ladder filter")
@@ -696,7 +1042,7 @@ async def api_plain_english_command(req: PlainEnglishReq) -> dict[str, Any]:
         actions.append("Added SST Drive & Bitcrusher")
     if not actions:
         state.record_event(req.actor, "note", f"Agent prompt logged: {req.prompt}")
-        actions.append("Prompt logged to live Agent Feed (use MCP tools for custom DSP & firmware edits)")
+        actions.append("Prompt logged to live Agent Feed (use MCP tools or Colab GPU LLM for custom DSP & UI edits)")
         await state.broadcast()
     return {"actions": actions, "state": state.snapshot()}
 

@@ -91,6 +91,21 @@ Consolidated from `vendor/fm1/FM-1-RE`, `vendor/fm1/fm1_open`, `vendor/fm1/dingh
 
 ---
 
-## 5. Related Hardware Compatibility (`M-VAVE SMK-37`)
+## 5. AC791N Wi-Fi Receiver, Link Sync & Ableton Move Bridge
+
+- **AC791N `wl30` Wi-Fi MAC (`vendor/fm1/guru-600/firmware/bsp/chip/fm1_wifi.h`)**:
+  - Ralink RT3070-compatible MAC registers mapped at `0x30000 + offset`; TX/RX DMA rings at `0x30F00–0x30F1C`; clock/reset control at `0x14040–0x1405C`.
+  - TX DMA buffers MUST reside in RAM below `0x01C20000`.
+  - Radio startup initializes RF calibration via `fm1_ble_rf_init` and loads WLC baseband tables (`fm1_wifi_wlc.h`).
+  - Reference wireless & Link implementations cloned in `vendor/fm1/guru-600/firmware/firmware/radio/`, `vendor/fm1/wireless-move/FM-1-Again`, and `vendor/fm1/wireless-move/fm1-radio`.
+- **Full MIDI IN & OUT + Soft Thru (`kit_midi.h`)**:
+  - Receives Note On/Off, CC, Pitch Bend, and Realtime Clock over USB-MIDI & TRS MIDI IN; transmits generated `PATHFINDER-16` / `EUCLID + SEED` sequences and 27-key play events over USB-MIDI OUT, with optional Soft Thru forwarding.
+- **Ableton Move Controller Bridge (`kit_link.h`, `vendor/fm1/wireless-move/remoteFM14Move`)**:
+  - 3 live modes selectable on Page 7 (`IO / WIFI / MV` → `K4 MOVE`): `STANDALONE` (`0`), `MOVE:DUAL` (`1`, simultaneous synth + Move control), `MOVE:CTRL` (`2`, pure Move USB-MIDI controller).
+  - Maps FM-1 encoders (`ENC_SELECT`, `K1`–`K4`, `ALGORITHM`, `PRESETS`) to Move CCs `20–26` and FM-1 front buttons to Move transport/pad CCs `40–65`.
+
+---
+
+## 6. Related Hardware Compatibility (`M-VAVE SMK-37`)
 - Uses the same **JieLi AC791N** SoC with 37 velocity-sensitive keys, 16 WS2812 RGB pads (SPI1 group B on `PC10`), pitch/mod wheels, 8 encoders, and fader banks.
 - Never flash an FM-1 `.fwsc` onto an SMK-37 or vice versa; build with `--board smk37` when targeting SMK-37.

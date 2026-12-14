@@ -5,9 +5,24 @@
       "args": ["mcp/fm1_studio_mcp.py"],
       "env": {
         "FM1_STUDIO_URL": "http://127.0.0.1:8765",
-        "FM1_STUDIO_TIMEOUT": "15"
+        "FM1_STUDIO_TIMEOUT": "120"
       },
-      "description": "Observe and control the live FM-1 Modular Studio graphical editor (VCV rack, cables, FM-1 pages, K1-K4 mappings, banks, codegen, and fm1-emu)."
+      "description": "Observe and control the live FM-1 Modular Studio graphical editor (VCV rack, cables, mod matrix, Pathfinder-16 & Euclid generative sequencers, FM-1 pages, K1-K4 mappings, .fwsc builds, and fm1-emu)."
+    },
+    "fm1-open-workbench": {
+      "command": "python3",
+      "args": ["vendor/fm1/fm1-workbench/mcp_server/fm1_mcp.py"],
+      "description": "Open-source M-VAVE FM-1 Workbench MCP server for hardware MIDI/SysEx control, patch probing, and audio verification."
+    },
+    "playwright-ui": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest", "--headless"],
+      "description": "Playwright UI MCP server for live browser rendering inspection, layout auditing, screenshot capture, and interactive UI verification."
+    },
+    "shadcn-ui": {
+      "command": "npx",
+      "args": ["-y", "shadcn@latest", "mcp"],
+      "description": "shadcn/ui MCP server for structured UI component discovery, design tokens, and accessible frontend composition."
     },
     "colab-mcp": {
       "command": "uvx",
@@ -23,11 +38,6 @@
     "google-developer-knowledge": {
       "url": "https://developerknowledge.googleapis.com/mcp",
       "description": "Official Google Developer Knowledge MCP server for Google Cloud, Colab, Android, Firebase, and Antigravity docs."
-    },
-    "fm1-workbench": {
-      "command": "python3",
-      "args": ["vendor/fm1/fm1-workbench/mcp_server/server.py"],
-      "description": "Community FM-1 Workbench MCP server for hardware MIDI/SysEx DX7 patch control and probing."
     }
   }
 }

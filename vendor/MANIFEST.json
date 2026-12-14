@@ -2,7 +2,7 @@
   "description": "Reproducible upstream repository manifest hydrated by scripts/fetch-vendor.sh and /home/antigravity/env-setup.sh",
   "fm1": [
     { "repo": "m-vave/fm1_open", "dir": "vendor/fm1/fm1_open", "role": "Official M-VAVE FM-1 Open V14 template, binary SDK, and web workbench" },
-    { "repo": "MarcGoudy/guru-600", "dir": "vendor/fm1/guru-600", "role": "Guru-600 Prophet-600 FM-1 firmware (Rust emulator + C DSP + web editor)" },
+    { "repo": "MarcGoudy/guru-600", "dir": "vendor/fm1/guru-600", "role": "Guru-600 dual-oscillator analog FM-1 firmware (Rust emulator + C DSP + web editor + AC791N Wi-Fi BSP)" },
     { "repo": "joakimeriksson/fm1-dock", "dir": "vendor/fm1/fm1-dock", "role": "Modular flash-slot FM-1 firmware host & hot-swappable synth/FX add-ons" },
     { "repo": "joakimeriksson/fm1-emu", "dir": "vendor/fm1/fm1-emu", "role": "Rust M-VAVE FM-1 emulator (Linux headless/live + browser WASM)" },
     { "repo": "hugelton/Felucca", "dir": "vendor/fm1/Felucca", "role": "Foundational open-source custom FM-1 firmware framework" },
@@ -44,6 +44,12 @@
     { "repo": "DimmKirr/setup-fm1-emulator", "dir": "vendor/fm1/build-tools/setup-fm1-emulator", "role": "CI action for fm1-emu automated UI/audio tests" },
     { "repo": "simonjohansson/fm1-emulator", "dir": "vendor/fm1/build-tools/fm1-emulator-rs", "role": "Alternative Rust desktop FM-1 emulator (.fwsc/.elf/.bin)" }
   ],
+  "fm1_wireless_and_ui": [
+    { "repo": "PolarPatch/FM-1-Again", "dir": "vendor/fm1/wireless-move/FM-1-Again", "role": "FM-1 Wi-Fi MIDI, BLE MIDI, and Link tempo sync reference firmware" },
+    { "repo": "Quixotic7/remoteFM14Move", "dir": "vendor/fm1/wireless-move/remoteFM14Move", "role": "FM-1 to Move hardware pads/knobs/buttons integration bridge" },
+    { "repo": "charlesvestal/fm1-radio", "dir": "vendor/fm1/wireless-move/fm1-radio", "role": "JieLi AC791N Wi-Fi receiver & network shim reference" },
+    { "repo": "grownseed/vizardfm", "dir": "vendor/fm1/ui-refs/vizardfm", "role": "240x240 RGB565 M-VAVE FM-1 visual UI & shader rendering reference" }
+  ],
   "vcv": [
     { "sdk_url": "https://vcvrack.com/downloads/Rack-SDK-2.6.6-lin-x64.zip", "dir": "vendor/vcv/Rack-SDK", "role": "VCV Rack 2.6.6 Linux x64 Plugin SDK" },
     { "rack_free_url": "https://vcvrack.com/downloads/RackFree-2.6.6-lin-x64.zip", "dir": "vendor/vcv/Rack2Free", "role": "VCV Rack 2.6.6 Free Linux x64 runtime (drop licensed Pro binary in vendor/vcv/Rack2Pro/)" },
@@ -68,7 +74,10 @@
     { "repo": "stoermelder/vcvrack-packone", "dir": "vendor/vcv/modules/PackOne", "role": "Stoermelder PackOne CV mapping, MIDI-CAT, Strip, Transit & preset modules" }
   ],
   "dsp": [
-    { "repo": "electro-smith/DaisySP", "dir": "vendor/dsp/DaisySP", "role": "Embedded C++ audio DSP library (oscillators, Moog/SVF filters, FX, drums)" },
+    { "repo": "electro-smith/DaisySP", "dir": "vendor/dsp/DaisySP", "role": "Embedded C++ audio DSP library (oscillators, ladder/SVF filters, FX, drums)" },
+    { "repo": "electro-smith/DaisyExamples", "dir": "vendor/dsp/DaisyExamples", "role": "Embedded C++ synth, filter & audio FX hardware firmware examples" },
+    { "repo": "asb2m10/dexed", "dir": "vendor/dsp/dexed", "role": "Open-source 6-operator FM synthesis engine (MSFA) & patch library" },
+    { "repo": "Chowdhury-DSP/chowdsp_utils", "dir": "vendor/dsp/chowdsp_utils", "role": "Modern C++ audio DSP utilities (filters, SIMD, waveshapers, delays)" },
     { "repo": "surge-synthesizer/sst-filters", "dir": "vendor/dsp/sst-filters", "role": "Surge Synth Team C++ filter library" },
     { "repo": "surge-synthesizer/sst-effects", "dir": "vendor/dsp/sst-effects", "role": "Surge Synth Team C++ audio effects library" },
     { "repo": "surge-synthesizer/sst-waveshapers", "dir": "vendor/dsp/sst-waveshapers", "role": "Surge Synth Team C++ nonlinear waveshapers" },

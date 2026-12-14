@@ -148,6 +148,65 @@ def studio_build_firmware(target: str = "modular_rack") -> str:
 
 
 @mcp.tool()
+def studio_design_ui(
+    theme_name: str = "Cyber Cyan",
+    accent_hex: str = "#06b6d4",
+    viewport: str = "scope",
+    meter_style: str = "bars",
+    header_badge: str = "WF+LK",
+) -> str:
+    """Design the 240x240 FM-1 firmware TFT UI (theme, accent color, viewport widget: scope/pathfinder/euclid/spectrum, meter style: bars/blocks/needle, header badge)."""
+    payload = {
+        "theme_name": theme_name,
+        "accent_hex": accent_hex,
+        "viewport": viewport,
+        "meter_style": meter_style,
+        "header_badge": header_badge,
+        "actor": "agent-mcp",
+    }
+    return json.dumps(_req("POST", "/api/ui/design", payload), indent=2)
+
+
+@mcp.tool()
+def studio_toggle_feature(feature: str, enabled: bool) -> str:
+    """Enable or disable a firmware feature (pathfinder_16, euclid_seed, mod_sculptor, midi_io, midi_soft_thru, wifi_rx, link_sync, move_bridge, tape_delay, drive_crush)."""
+    return json.dumps(
+        _req("POST", "/api/features/toggle", {"feature": feature, "enabled": enabled, "actor": "agent-mcp"}),
+        indent=2,
+    )
+
+
+@mcp.tool()
+def studio_update_settings(
+    bpm: int | None = None,
+    polyphony: int | None = None,
+    midi_in_ch: int | None = None,
+    midi_out_ch: int | None = None,
+    move_mode: str | None = None,
+    lcd_brightness: int | None = None,
+) -> str:
+    """Update global FM-1 firmware settings (bpm, polyphony, midi_in_ch, midi_out_ch, move_mode: STANDALONE/MOVE:DUAL/MOVE:CTRL, lcd_brightness)."""
+    payload: dict[str, Any] = {"actor": "agent-mcp"}
+    for k, v in {
+        "bpm": bpm,
+        "polyphony": polyphony,
+        "midi_in_ch": midi_in_ch,
+        "midi_out_ch": midi_out_ch,
+        "move_mode": move_mode,
+        "lcd_brightness": lcd_brightness,
+    }.items():
+        if v is not None:
+            payload[k] = v
+    return json.dumps(_req("POST", "/api/settings/update", payload), indent=2)
+
+
+@mcp.tool()
+def studio_agent_command(prompt: str) -> str:
+    """Send a plain-English firmware, UI, feature, or settings instruction to the Studio AI Agent console."""
+    return json.dumps(_req("POST", "/api/agent/command", {"prompt": prompt, "actor": "agent-mcp"}), indent=2)
+
+
+@mcp.tool()
 def studio_run_emulator(firmware_path: str = "", ms: int = 600) -> str:
     """Run the Linux fm1-emu emulator headlessly on the compiled .fwsc firmware and return WAV peak/RMS + 240x240 LCD capture."""
     payload = {"firmware_path": firmware_path or None, "ms": ms, "actor": "agent-mcp"}

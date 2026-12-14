@@ -156,6 +156,7 @@
     <button class="tab active" onclick="switchTab('rack', this)">Modular Rack</button>
     <button class="tab" onclick="switchTab('matrix', this)">Mod Matrix &amp; Flow</button>
     <button class="tab" onclick="switchTab('pages', this)">FM-1 Pages &amp; Mapping</button>
+    <button class="tab" onclick="switchTab('uidesign', this)">🎨 UI &amp; Settings</button>
     <button class="tab" onclick="switchTab('banks', this)">128-Slot Librarian</button>
     <button class="tab" onclick="switchTab('code', this)">Build .fwsc &amp; fm1-emu</button>
   </div>
@@ -210,6 +211,104 @@
         <button class="primary" onclick="addNewPage()">+ New Page</button>
       </div>
       <div id="pageEditor" class="grid2" style="margin-top:12px;"></div>
+    </div>
+
+    <!-- TAB 3B: FIRMWARE UI DESIGNER, FEATURES & GLOBAL SETTINGS -->
+    <div id="view-uidesign" class="view">
+      <div class="toolbar">
+        <span style="font-size:12px;color:var(--muted);font-weight:700;">🤖 AI UI &amp; Feature Designer:</span>
+        <input id="uiAgentPrompt" placeholder="e.g. purple synthwave UI, pathfinder view, 132 bpm, enable wifi link, move dual" style="flex:1;min-width:260px;" onkeydown="if(event.key==='Enter')sendUiAgentPrompt()" />
+        <button class="primary" onclick="sendUiAgentPrompt()">✨ Apply with AI Agent</button>
+        <button onclick="quickUiPreset('purple synthwave UI with pathfinder view and 128 bpm')">Synthwave</button>
+        <button onclick="quickUiPreset('acid lime UI with euclid view and 136 bpm')">Acid Euclid</button>
+        <button onclick="quickUiPreset('studio amber UI with needle dials and move ctrl')">Move Studio</button>
+      </div>
+      <div class="grid2" style="margin-top:12px;">
+        <div class="card">
+          <h4 style="margin:0 0 10px;">🎨 240×240 TFT Firmware UI Designer</h4>
+          <div style="display:grid;gap:8px;font-size:12px;">
+            <label>Theme Palette:
+              <select id="uiThemeSelect" onchange="applyThemePreset(this.value)" style="width:100%;margin-top:3px;">
+                <option value="Cyber Cyan|#06b6d4">Cyber Cyan (#06b6d4)</option>
+                <option value="Synth Violet|#a855f7">Synth Violet (#a855f7)</option>
+                <option value="Acid Lime|#10b981">Acid Lime (#10b981)</option>
+                <option value="Studio Amber|#f59e0b">Studio Amber (#f59e0b)</option>
+                <option value="Crimson Synth|#f43f5e">Crimson Synth (#f43f5e)</option>
+                <option value="Mono OLED|#e2e8f0">Mono OLED (#e2e8f0)</option>
+              </select>
+            </label>
+            <label>Custom Accent Color:
+              <input id="uiAccentHex" type="color" value="#06b6d4" style="width:100%;height:30px;padding:2px;margin-top:3px;" onchange="saveUiDesign()" />
+            </label>
+            <label>Viewport Widget:
+              <select id="uiViewport" style="width:100%;margin-top:3px;" onchange="saveUiDesign()">
+                <option value="scope">Live Oscilloscope</option>
+                <option value="pathfinder">PATHFINDER-16 (4×4 Matrix)</option>
+                <option value="euclid">EUCLID + SEED (16-Step Ring/Bars)</option>
+                <option value="spectrum">Harmonic Spectrum Bars</option>
+              </select>
+            </label>
+            <label>K1–K4 Meter Style:
+              <select id="uiMeterStyle" style="width:100%;margin-top:3px;" onchange="saveUiDesign()">
+                <option value="bars">Solid Level Bars</option>
+                <option value="blocks">Segmented LED Blocks</option>
+                <option value="needle">Rotary Arc Dials</option>
+              </select>
+            </label>
+            <label>Top-Right Status Badge:
+              <input id="uiHeaderBadge" value="WF+LK" style="width:100%;margin-top:3px;" onchange="saveUiDesign()" />
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4 style="margin:0 0 10px;">⚙️ Firmware Global Settings</h4>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;">
+            <label>BPM (40–240):
+              <input id="setBpm" type="number" min="40" max="240" value="120" style="width:100%;margin-top:3px;" />
+            </label>
+            <label>Polyphony Voices:
+              <select id="setPoly" style="width:100%;margin-top:3px;">
+                <option value="1">1 (Mono)</option>
+                <option value="2">2 Voices</option>
+                <option value="4" selected>4 Voices</option>
+                <option value="6">6 Voices</option>
+              </select>
+            </label>
+            <label>MIDI IN Channel:
+              <input id="setMidiIn" type="number" min="1" max="16" value="1" style="width:100%;margin-top:3px;" />
+            </label>
+            <label>MIDI OUT Channel:
+              <input id="setMidiOut" type="number" min="1" max="16" value="1" style="width:100%;margin-top:3px;" />
+            </label>
+            <label style="grid-column:span 2;">Ableton Move Bridge Mode:
+              <select id="setMoveMode" style="width:100%;margin-top:3px;">
+                <option value="STANDALONE">STANDALONE (FM-1 Synth Only)</option>
+                <option value="MOVE:DUAL" selected>MOVE:DUAL (Synth + Move Control)</option>
+                <option value="MOVE:CTRL">MOVE:CTRL (Dedicated Move Controller)</option>
+              </select>
+            </label>
+            <label>LCD Brightness (%):
+              <input id="setLcdBright" type="number" min="10" max="100" value="90" style="width:100%;margin-top:3px;" />
+            </label>
+            <label>Sample Rate (Hz):
+              <select id="setSampleRate" style="width:100%;margin-top:3px;">
+                <option value="44100" selected>44100 Hz</option>
+                <option value="48000">48000 Hz</option>
+              </select>
+            </label>
+            <button class="primary" style="grid-column:span 2;margin-top:4px;" onclick="saveGlobalSettings()">💾 Save Settings &amp; Sync to C Header</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h4 style="margin:0;">🧩 Firmware Features (Compiled into <code>FM1_MODULAR_RACK.fwsc</code>)</h4>
+          <span id="gpuStatusBadge" class="badge">CPU / MCP Ready</span>
+        </div>
+        <div id="featuresGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;"></div>
+      </div>
     </div>
 
     <!-- TAB 4: 128-SLOT BANK LIBRARIAN & PACKS -->
@@ -673,9 +772,107 @@ function renderToolchain() {
     ['Colab CLI', tc.colab_cli_ready],
     ['Antigravity CLI (agy)', tc.agy_cli_ready],
     ['GitKraken CLI (gk)', tc.gitkraken_cli_ready],
+    ['Colab GPU Runtime', tc.gpu_available],
   ];
   el.innerHTML = items.map(([k, ok]) =>
     `<span class="badge ${ok ? 'ok' : ''}">${ok ? '✓' : '○'} ${k}</span>`).join('');
+  renderUiSettings();
+}
+
+const FEATURE_LABELS = {
+  pathfinder_16: ['PATHFINDER-16', '4×4 Cartesian matrix path sequencer'],
+  euclid_seed: ['EUCLID + SEED', 'Bjorklund polyrhythm generator'],
+  mod_sculptor: ['MOD-SCULPTOR', 'Custom curve LFO & envelope shaper'],
+  midi_io: ['USB + TRS MIDI I/O', 'Full MIDI IN & OUT sequencing'],
+  midi_soft_thru: ['MIDI Soft Thru', 'Forward MIDI IN -> USB MIDI OUT'],
+  wifi_rx: ['AC791N Wi-Fi RX', 'On-chip wl30 wireless receiver'],
+  link_sync: ['Ableton Link Sync', 'Wireless tempo & phase sync'],
+  move_bridge: ['Ableton Move Bridge', 'Move pads, encoders & transport'],
+  tape_delay: ['Stereo Tape Delay', 'Ping-pong fixed-point delay FX'],
+  drive_crush: ['Drive & Bitcrusher', 'SST waveshaper & sample reducer'],
+};
+
+function renderUiSettings() {
+  const ui = STATE?.project?.ui_config || {};
+  const sets = STATE?.project?.settings || {};
+  const feats = STATE?.project?.features || {};
+  const tc = STATE?.toolchain || {};
+
+  const gpuBadge = document.getElementById('gpuStatusBadge');
+  if (gpuBadge) {
+    gpuBadge.textContent = tc.gpu_available
+      ? (tc.gpu_llm_url ? '⚡ Colab GPU + Local LLM Live' : '⚡ Colab GPU Accelerated')
+      : 'CPU + MCP Agent Live';
+    gpuBadge.className = tc.gpu_available ? 'badge ok' : 'badge';
+  }
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
+  setVal('uiAccentHex', ui.accent_hex || '#06b6d4');
+  setVal('uiViewport', ui.viewport || 'scope');
+  setVal('uiMeterStyle', ui.meter_style || 'bars');
+  setVal('uiHeaderBadge', ui.header_badge || 'WF+LK');
+  setVal('setBpm', sets.bpm ?? 120);
+  setVal('setPoly', String(sets.polyphony ?? 4));
+  setVal('setMidiIn', sets.midi_in_ch ?? 1);
+  setVal('setMidiOut', sets.midi_out_ch ?? 1);
+  setVal('setMoveMode', sets.move_mode || 'MOVE:DUAL');
+  setVal('setLcdBright', sets.lcd_brightness ?? 90);
+  setVal('setSampleRate', String(sets.sample_rate ?? 44100));
+
+  const fg = document.getElementById('featuresGrid');
+  if (fg) {
+    fg.innerHTML = Object.entries(FEATURE_LABELS).map(([k, [title, desc]]) => {
+      const on = feats[k] !== false;
+      return `<label style="display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid ${on ? 'var(--accent)' : 'var(--border)'};border-radius:6px;background:${on ? '#112233' : '#0f1420'};cursor:pointer;">
+        <input type="checkbox" ${on ? 'checked' : ''} onchange="toggleFeature('${k}', this.checked)" style="margin-top:2px;" />
+        <div><div style="font-size:12px;font-weight:700;">${title}</div><div style="font-size:10px;color:var(--muted);">${desc}</div></div>
+      </label>`;
+    }).join('');
+  }
+}
+
+async function applyThemePreset(val) {
+  const [theme_name, accent_hex] = val.split('|');
+  document.getElementById('uiAccentHex').value = accent_hex;
+  await api('/api/ui/design', 'POST', { theme_name, accent_hex, actor: 'user-ui' });
+}
+
+async function saveUiDesign() {
+  await api('/api/ui/design', 'POST', {
+    accent_hex: document.getElementById('uiAccentHex').value,
+    viewport: document.getElementById('uiViewport').value,
+    meter_style: document.getElementById('uiMeterStyle').value,
+    header_badge: document.getElementById('uiHeaderBadge').value,
+    actor: 'user-ui',
+  });
+}
+
+async function toggleFeature(feature, enabled) {
+  await api('/api/features/toggle', 'POST', { feature, enabled, actor: 'user-ui' });
+}
+
+async function saveGlobalSettings() {
+  await api('/api/settings/update', 'POST', {
+    bpm: Number(document.getElementById('setBpm').value),
+    polyphony: Number(document.getElementById('setPoly').value),
+    midi_in_ch: Number(document.getElementById('setMidiIn').value),
+    midi_out_ch: Number(document.getElementById('setMidiOut').value),
+    move_mode: document.getElementById('setMoveMode').value,
+    lcd_brightness: Number(document.getElementById('setLcdBright').value),
+    sample_rate: Number(document.getElementById('setSampleRate').value),
+    actor: 'user-ui',
+  });
+}
+
+async function sendUiAgentPrompt() {
+  const inp = document.getElementById('uiAgentPrompt');
+  const prompt = inp.value.trim();
+  if (!prompt) return;
+  inp.value = '';
+  await api('/api/agent/command', 'POST', { prompt, actor: 'ai-ui-agent' });
+}
+
+async function quickUiPreset(prompt) {
+  await api('/api/agent/command', 'POST', { prompt, actor: 'ai-ui-agent' });
 }
 
 async function onDropMod(ev, modId, param, rowEl) {
@@ -827,65 +1024,125 @@ NOTES.forEach(k => {
 function drawFm1Screen() {
   const canvas = document.getElementById('fm1Screen');
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#070a12';
+  const ui = STATE?.project?.ui_config || {};
+  const sets = STATE?.project?.settings || {};
+  const pg = STATE?.project?.pages?.[STATE.active_page_index];
+  const accent = ui.accent_hex || pg?.accent || '#06b6d4';
+  const vp = ui.viewport || 'scope';
+  const mStyle = ui.meter_style || 'bars';
+
+  ctx.fillStyle = ui.bg_hex || '#070a12';
   ctx.fillRect(0, 0, 240, 240);
 
-  const pg = STATE?.project?.pages?.[STATE.active_page_index];
-  const accent = pg?.accent || '#06b6d4';
-
+  // Zone 1: Top Header + Status Badge (matches hardware v0.2 RGB565 layout)
+  ctx.fillStyle = '#050810';
+  ctx.fillRect(0, 0, 240, 26);
   ctx.fillStyle = accent;
-  ctx.fillRect(0, 0, 240, 28);
-  ctx.fillStyle = '#041016';
-  ctx.font = 'bold 13px monospace';
-  ctx.fillText(`FM-1 MOD | ${pg ? pg.name : 'RACK'}`, 8, 19);
+  ctx.fillRect(0, 24, 240, 2);
+  ctx.font = 'bold 12px monospace';
+  ctx.fillText((pg ? pg.name : 'MOD RACK').slice(0, 15), 6, 17);
+  ctx.fillStyle = '#10b981';
+  ctx.textAlign = 'right';
+  ctx.fillText((ui.header_badge || 'WF+LK').slice(0, 8), 234, 17);
+  ctx.textAlign = 'left';
 
+  // Status strip: MIDI + BPM + Move Mode
   ctx.fillStyle = '#94a3b8';
-  ctx.font = '11px monospace';
-  ctx.fillText((STATE ? STATE.project.name : 'Loading…').slice(0, 26), 8, 46);
-  ctx.fillStyle = '#64748b';
-  ctx.fillText(`MODS:${STATE?.project?.modules?.length ?? 0} CBL:${STATE?.project?.cables?.length ?? 0} MM:${STATE?.project?.mod_matrix?.length ?? 0}`, 8, 62);
+  ctx.font = '10px monospace';
+  ctx.fillText(`MIDI:CH${sets.midi_in_ch ?? 1} ${sets.bpm ?? 120}BPM`, 6, 41);
+  ctx.fillStyle = accent;
+  ctx.textAlign = 'right';
+  ctx.fillText(sets.move_mode || 'MOVE:DUAL', 234, 41);
+  ctx.textAlign = 'left';
 
+  // Zone 2: Context-aware Viewport (y = 50..146)
+  ctx.fillStyle = '#0c121e';
+  ctx.fillRect(6, 50, 228, 94);
   ctx.strokeStyle = '#1e293b';
-  ctx.strokeRect(8, 72, 224, 74);
-  ctx.beginPath();
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 2;
-  if (ANALYSER) {
-    const buf = new Uint8Array(ANALYSER.frequencyBinCount);
-    ANALYSER.getByteTimeDomainData(buf);
-    for (let i = 0; i < buf.length; i++) {
-      const x = 10 + (i / buf.length) * 220;
-      const y = 109 + ((buf[i] - 128) / 128) * 30;
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  ctx.strokeRect(6, 50, 228, 94);
+
+  const t = Date.now() * 0.004;
+  if (vp === 'pathfinder') {
+    const activeCell = Math.floor(t * 1.5) % 16;
+    for (let c = 0; c < 16; c++) {
+      const gx = 16 + (c & 3) * 32;
+      const gy = 58 + (c >> 2) * 20;
+      ctx.fillStyle = c === activeCell ? accent : (c % 3 !== 1 ? '#7c3aed' : '#1e293b');
+      ctx.fillRect(gx, gy, 26, 14);
+    }
+    ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 11px monospace'; ctx.fillText('SPIRAL', 150, 74);
+    ctx.fillStyle = '#f59e0b'; ctx.fillText('MINOR', 150, 96);
+    ctx.fillStyle = '#10b981'; ctx.fillText('RUN', 150, 118);
+  } else if (vp === 'euclid') {
+    const step = Math.floor(t * 2) % 16;
+    for (let s = 0; s < 16; s++) {
+      const hit = ((s * 5) % 16) < 5;
+      ctx.fillStyle = s === step ? '#f59e0b' : hit ? accent : '#1e293b';
+      const h = hit ? 56 : 22;
+      ctx.fillRect(14 + s * 13.5, 134 - h, 10, h);
+    }
+  } else if (vp === 'spectrum') {
+    for (let b = 0; b < 18; b++) {
+      const h = 14 + Math.abs(Math.sin(t + b * 0.45)) * 64;
+      ctx.fillStyle = accent;
+      ctx.fillRect(14 + b * 12, 138 - h, 8, h);
     }
   } else {
-    const t = Date.now() * 0.004;
-    for (let x = 0; x <= 220; x += 4) {
-      const y = 109 + Math.sin(x * 0.09 + t) * 18 * Math.cos(x * 0.02);
-      if (x === 0) ctx.moveTo(10 + x, y); else ctx.lineTo(10 + x, y);
+    ctx.beginPath();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    if (ANALYSER) {
+      const buf = new Uint8Array(ANALYSER.frequencyBinCount);
+      ANALYSER.getByteTimeDomainData(buf);
+      for (let i = 0; i < buf.length; i++) {
+        const x = 10 + (i / buf.length) * 220;
+        const y = 97 + ((buf[i] - 128) / 128) * 34;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+    } else {
+      for (let x = 0; x <= 220; x += 4) {
+        const y = 97 + Math.sin(x * 0.09 + t) * 22 * Math.cos(x * 0.02);
+        if (x === 0) ctx.moveTo(10 + x, y); else ctx.lineTo(10 + x, y);
+      }
     }
+    ctx.stroke();
   }
-  ctx.stroke();
 
+  // Zone 3 & 4: K1-K4 Parameter Meters (bars | blocks | needle)
+  const kCols = [accent, '#f59e0b', '#10b981', '#a855f7'];
   ['K1','K2','K3','K4'].forEach((k, i) => {
     const x = 8 + i * 57;
     const map = pg?.knobs?.[k];
     const mod = map && STATE?.project?.modules?.find(m => m.id === map.module);
     const spec = mod && STATE?.catalog?.[mod.type];
-    const val = mod?.params?.[map?.param] ?? 0;
+    const val = mod?.params?.[map?.param] ?? 0.45;
     const [mn, mx] = spec?.param_ranges?.[map?.param] || [0, 1];
     const norm = Math.max(0, Math.min(1, (val - mn) / (mx - mn || 1)));
 
     ctx.fillStyle = '#111827';
-    ctx.fillRect(x, 156, 52, 74);
-    ctx.fillStyle = accent;
-    ctx.fillRect(x + 6, 210 - norm * 38, 40, norm * 38);
+    ctx.fillRect(x, 152, 52, 78);
+    if (mStyle === 'blocks') {
+      const lit = Math.round(norm * 6);
+      for (let seg = 0; seg < 6; seg++) {
+        ctx.fillStyle = seg < lit ? kCols[i] : '#1e293b';
+        ctx.fillRect(x + 7, 206 - seg * 7, 38, 5);
+      }
+    } else if (mStyle === 'needle') {
+      const cx = x + 26, cy = 192, r = 16;
+      ctx.beginPath(); ctx.strokeStyle = '#334155'; ctx.lineWidth = 4;
+      ctx.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 2.25); ctx.stroke();
+      ctx.beginPath(); ctx.strokeStyle = kCols[i]; ctx.lineWidth = 4;
+      ctx.arc(cx, cy, r, Math.PI * 0.75, Math.PI * (0.75 + norm * 1.5)); ctx.stroke();
+    } else {
+      ctx.fillStyle = kCols[i];
+      ctx.fillRect(x + 6, 212 - norm * 42, 40, norm * 42);
+    }
     ctx.fillStyle = '#e2e8f0';
     ctx.font = 'bold 10px monospace';
-    ctx.fillText(k, x + 6, 169);
+    ctx.fillText(k, x + 6, 165);
     ctx.fillStyle = '#94a3b8';
     ctx.font = '9px monospace';
-    ctx.fillText((map?.label || '---').slice(0, 7), x + 4, 224);
+    ctx.fillText((map?.label || '---').slice(0, 6), x + 6, 226);
   });
   requestAnimationFrame(drawFm1Screen);
 }

@@ -50,7 +50,7 @@ fi
 python3 - "$ROOT/vendor/MANIFEST.json" <<'PY' | while IFS='|' read -r repo dir; do
 import json, sys
 data = json.load(open(sys.argv[1]))
-for section in ("fm1", "fm1_workbenches", "fm1_recovery", "fm1_build_tools", "vcv", "dsp"):
+for section in ("fm1", "fm1_workbenches", "fm1_recovery", "fm1_build_tools", "fm1_wireless_and_ui", "vcv", "dsp"):
     for item in data.get(section, []):
         if "repo" in item:
             print(f"{item['repo']}|{item['dir']}")
