@@ -17,7 +17,10 @@ import os
 from typing import Any
 
 import httpx
-from mcp.server.fastmcp import FastMCP
+try:
+    from mcp.server.mcpserver import MCPServer as FastMCP
+except ImportError:
+    from mcp.server.fastmcp import FastMCP
 
 STUDIO_URL = os.environ.get("FM1_STUDIO_URL", "http://127.0.0.1:8765").rstrip("/")
 TIMEOUT = float(os.environ.get("FM1_STUDIO_TIMEOUT", "120"))
@@ -40,6 +43,24 @@ def _req(method: str, path: str, payload: dict[str, Any] | None = None) -> Any:
 def studio_get_state() -> str:
     """Inspect the full live state of FM-1 Modular Studio (modules, cables, mod matrix, FM-1 pages, knob/button mappings, active bank, last firmware build, and last fm1-emu run)."""
     return json.dumps(_req("GET", "/api/state"), indent=2)
+
+
+@mcp.tool()
+def studio_new_blank_project(name: str = "Custom FM-1 Firmware") -> str:
+    """Reset the Studio workspace to a clean Blank Black Canvas project."""
+    return json.dumps(_req("POST", "/api/project/new", {"name": name, "actor": "agent-mcp"}), indent=2)
+
+
+@mcp.tool()
+def studio_export_project() -> str:
+    """Export the full current Studio project (.fm1proj.json)."""
+    return json.dumps(_req("GET", "/api/project/export"), indent=2)
+
+
+@mcp.tool()
+def studio_fm1_reference() -> str:
+    """Return M-VAVE FM-1 hardware specs, 14-button/7-encoder map, flash/Q15 budgets, and verified Flash/Rescue/Unbricker CLI tools."""
+    return json.dumps(_req("GET", "/api/fm1/reference"), indent=2)
 
 
 @mcp.tool()
@@ -131,6 +152,27 @@ def studio_save_bank(bank_id: str, name: str, category: str = "Custom", descript
 
 
 @mcp.tool()
+def studio_import_library(repo: str) -> str:
+    """Clone (if needed) and link an open-source FM-1, VCV, or DSP library from vendor/MANIFEST.json into the active project."""
+    return json.dumps(_req("POST", "/api/libraries/import", {"repo": repo, "actor": "agent-mcp"}), indent=2)
+
+
+@mcp.tool()
+def studio_insert_snippet(snippet_id: str, add_module: bool = True) -> str:
+    """Insert an example FM-1 C/Rust DSP or UI snippet into the project buffer (and optionally add its paired module)."""
+    return json.dumps(
+        _req("POST", "/api/snippets/insert", {"snippet_id": snippet_id, "add_module": add_module, "actor": "agent-mcp"}),
+        indent=2,
+    )
+
+
+@mcp.tool()
+def studio_search_vcv_library(query: str = "", limit: int = 15) -> str:
+    """Search the 646-plugin VCV Rack 2 Library manifests for open-source modular synth algorithms to port to FM-1."""
+    return json.dumps(_req("GET", f"/api/vcv/library?q={query}&limit={limit}"), indent=2)
+
+
+@mcp.tool()
 def studio_export_firmware_code(language: str = "both") -> str:
     """Generate Rust and/or C/C++ firmware patch & hardware page header files from the current live rack."""
     out: dict[str, str] = {}
@@ -145,6 +187,18 @@ def studio_export_firmware_code(language: str = "both") -> str:
 def studio_build_firmware(target: str = "modular_rack") -> str:
     """Compile the current live modular rack into a flashable .fwsc FM-1 firmware image ('modular_rack' or 'fm1_open')."""
     return json.dumps(_req("POST", "/api/firmware/build", {"target": target, "actor": "agent-mcp"}), indent=2)
+
+
+@mcp.tool()
+def studio_list_backups() -> str:
+    """List compiled and uploaded .fwsc firmware images and restore snapshots."""
+    return json.dumps(_req("GET", "/api/firmware/backups"), indent=2)
+
+
+@mcp.tool()
+def studio_save_backup(name: str = "", target: str = "modular_rack") -> str:
+    """Save a timestamped or named .fwsc restore snapshot for hardware update/recovery."""
+    return json.dumps(_req("POST", "/api/firmware/backup/save", {"name": name, "target": target, "actor": "agent-mcp"}), indent=2)
 
 
 @mcp.tool()

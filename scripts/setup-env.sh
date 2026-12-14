@@ -62,7 +62,7 @@ fi
 
 # 3. FM-1 Linux Emulator (fm1-emu v0.6.0)
 if [ ! -x "$HOME/.local/bin/fm1-emu" ]; then
-  if curl -fsSL --retry 3 https://github.com/joakimeriksson/fm1-emu/releases/download/v0.6.0/fm1-emu-0.6.0-linux-x86_64.tar.gz -o /tmp/fm1-emu.tar.gz; then
+  if curl -fsSL --connect-timeout 15 --max-time 120 --retry 3 https://github.com/joakimeriksson/fm1-emu/releases/download/v0.6.0/fm1-emu-0.6.0-linux-x86_64.tar.gz -o /tmp/fm1-emu.tar.gz; then
     mkdir -p /tmp/fm1_emu_extract
     tar -xzf /tmp/fm1-emu.tar.gz -C /tmp/fm1_emu_extract
     find /tmp/fm1_emu_extract -maxdepth 3 -type f \( -name 'fm1-emu' -o -name 'fm1-live' \) -exec install -m 755 {} "$HOME/.local/bin/" \;
@@ -74,7 +74,7 @@ fi
 
 # 4. JieLi pi32v2 Linux toolchain & AC791N SDK (required to compile .fwsc firmware)
 if [ ! -e "$HOME/.jieli/toolchain" ]; then
-  if curl -fL --retry 3 https://pkgman.jieliapp.com/s/linux-toolchain -o /tmp/jieli-tc.tar.xz; then
+  if curl -fL --connect-timeout 15 --max-time 180 --retry 3 https://pkgman.jieliapp.com/s/linux-toolchain -o /tmp/jieli-tc.tar.xz; then
     tar -xJf /tmp/jieli-tc.tar.xz -C "$HOME/.jieli"
     rm -f /tmp/jieli-tc.tar.xz
     TC="$(ls -d "$HOME/.jieli"/jieli-linux-toolchains-* | sort | tail -1)"
@@ -84,7 +84,7 @@ if [ ! -e "$HOME/.jieli/toolchain" ]; then
   fi
 fi
 if [ ! -d "$HOME/fw-AC79_AIoT_SDK/.git" ]; then
-  git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+  GIT_TERMINAL_PROMPT=0 timeout 180 git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
     https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK" || echo "[warn] AC79 SDK clone skipped"
 fi
 

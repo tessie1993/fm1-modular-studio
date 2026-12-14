@@ -220,7 +220,9 @@ def package_fwsc(app_bin: bytes, pack_dir: Path, out_path: Path, product: str = 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_bytes(out)
     return {
+        "ok": True,
         "fwsc": str(out_path),
+        "bytes": len(out),
         "fwsc_bytes": len(out),
         "app_bytes": len(app_bin),
         "flash_bin_size": image_size,

@@ -13,7 +13,9 @@ Synchronizes in real time between:
 
 from __future__ import annotations
 
+import asyncio
 import base64
+import binascii
 import hashlib
 import json
 import os
@@ -487,6 +489,9 @@ def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
         return (6, 182, 212)
 
 
+_BACKUP_SHA_CACHE: dict[tuple[str, int, int], str] = {}
+
+
 def list_libraries() -> list[dict[str, Any]]:
     manifest_path = ROOT_DIR / "vendor" / "MANIFEST.json"
     libs: list[dict[str, Any]] = []
@@ -494,19 +499,21 @@ def list_libraries() -> list[dict[str, Any]]:
         return libs
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
-        for section in ("fm1", "vcv", "dsp", "fm1_wireless_and_ui", "fm1_recovery", "fm1_workbenches"):
+        for section in ("fm1", "vcv", "dsp", "fm1_wireless_and_ui", "fm1_recovery", "fm1_workbenches", "fm1_build_tools"):
             for item in data.get(section, []):
-                if "repo" not in item:
+                rel_dir = item.get("dir", "")
+                if not rel_dir:
                     continue
-                rel_dir = item["dir"]
+                repo_label = item.get("repo") or item.get("url") or Path(rel_dir).name
                 installed = (ROOT_DIR / rel_dir).exists()
                 libs.append(
                     {
-                        "repo": item["repo"],
+                        "repo": repo_label,
                         "dir": rel_dir,
                         "section": section,
                         "role": item.get("role", ""),
                         "installed": installed,
+                        "clonable": "repo" in item,
                     }
                 )
     except Exception:
@@ -524,18 +531,78 @@ def list_backups() -> list[dict[str, Any]]:
             if p.name in seen:
                 continue
             seen.add(p.name)
-            raw = p.read_bytes()
+            st = p.stat()
+            cache_key = (str(p), st.st_mtime_ns, st.st_size)
+            sha = _BACKUP_SHA_CACHE.get(cache_key)
+            if sha is None:
+                sha = hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+                _BACKUP_SHA_CACHE[cache_key] = sha
             items.append(
                 {
                     "filename": p.name,
+                    "path": str(p),
                     "kind": kind,
-                    "bytes": len(raw),
-                    "sha256": hashlib.sha256(raw).hexdigest()[:16],
-                    "mtime": int(p.stat().st_mtime),
+                    "bytes": st.st_size,
+                    "sha256": sha,
+                    "mtime": int(st.st_mtime),
                     "download_url": f"/api/firmware/restore/download/{p.name}",
                 }
             )
     return items
+
+
+def get_fm1_reference() -> dict[str, Any]:
+    """Structured M-VAVE FM-1 hardware specification, button/encoder map, and recovery tool inventory."""
+    tools = [
+        {
+            "name": "FM-1-RE OTA Flasher",
+            "path": "vendor/fm1/FM-1-RE/tools/fm1_ota.py",
+            "installed": (ROOT_DIR / "vendor/fm1/FM-1-RE/tools/fm1_ota.py").exists(),
+            "cmd": "python3 vendor/fm1/FM-1-RE/tools/fm1_ota.py build/FM1_MODULAR_RACK.fwsc",
+        },
+        {
+            "name": "Linux Mask-ROM Rescue",
+            "path": "vendor/fm1/recovery/fm1_rescue.py",
+            "installed": (ROOT_DIR / "vendor/fm1/recovery/fm1_rescue.py").exists(),
+            "cmd": "sudo python3 vendor/fm1/recovery/fm1_rescue.py --check build/FM1_MODULAR_RACK.fwsc",
+        },
+        {
+            "name": "Cross-Platform Unbricker",
+            "path": "vendor/fm1/recovery/MvaveFM1Unbricker/fm1_unbrick.py",
+            "installed": (ROOT_DIR / "vendor/fm1/recovery/MvaveFM1Unbricker/fm1_unbrick.py").exists(),
+            "cmd": "python3 vendor/fm1/recovery/MvaveFM1Unbricker/fm1_unbrick.py --dry-run recover build/FM1_MODULAR_RACK.fwsc",
+        },
+        {
+            "name": "fm1-emu Hardware Emulator",
+            "path": "~/.local/bin/fm1-emu",
+            "installed": bool(shutil.which("fm1-emu") or (Path.home() / ".local/bin/fm1-emu").exists()),
+            "cmd": "fm1-emu --fwsc build/FM1_MODULAR_RACK.fwsc --ms 750 --wav out.wav --snap 280,700",
+        },
+        {
+            "name": "MvaveFM1-Designer Panel Tool",
+            "path": "vendor/fm1/MvaveFM1-Designer/index.html",
+            "installed": (ROOT_DIR / "vendor/fm1/MvaveFM1-Designer/index.html").exists(),
+            "cmd": "Open vendor/fm1/MvaveFM1-Designer/index.html",
+        },
+    ]
+    return {
+        "hardware": {
+            "device": "M-VAVE FM-1",
+            "soc": "JieLi AC791N (pi32v2 dual-core, no hardware FPU — Q15 integer DSP)",
+            "display": "240x240 RGB565 ST7789 TFT over SPI1 DMA (30,720 B Dinghy canvas pool)",
+            "audio": "44.1 kHz stereo DAC / I2S, 128-sample DMA audio buffer",
+            "flash_budget": "~512 KB user app budget (dinghy >515 KiB free; fm1_open 32 KiB VM free)",
+            "usb": "USB-C MIDI + SysEx OTA + Mask-ROM Rescue (Hold OCT- on power-on)",
+        },
+        "buttons": ["OCT-", "OCT+", "FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC"],
+        "encoders": ["ENC_SELECT", "ENC_K1", "ENC_K2", "ENC_K3", "ENC_K4", "ENC_VOL", "ENC_PRESETS"],
+        "keyboard": "27 velocity-sensitive mini keys (F3..G5) + octave shift",
+        "docs": {
+            "hardware_specs": (ROOT_DIR / "docs/FM1_HARDWARE_SPECS_AND_MAPPING.md").exists(),
+            "community_matrix": (ROOT_DIR / "docs/FM1_COMMUNITY_FEATURES_MATRIX.md").exists(),
+        },
+        "tools": tools,
+    }
 
 
 class StudioState:
@@ -579,6 +646,7 @@ class StudioState:
             "backups": list_backups(),
             "events": self.events[-20:],
             "toolchain": get_toolchain_status(),
+            "fm1_reference": get_fm1_reference(),
             "last_build": self.last_build,
             "last_emulation": self.last_emulation,
         }
@@ -915,7 +983,7 @@ async def api_set_param(req: SetParamReq) -> dict[str, Any]:
             mod.setdefault("params", {})[req.param] = req.value
             state.record_event(req.actor, "set_param", f"{req.module_id}.{req.param} = {req.value}")
             await state.broadcast()
-            return {"module": mod}
+            return {"module": mod, "state": state.snapshot()}
     raise HTTPException(status_code=404, detail=f"Module '{req.module_id}' not found")
 
 
@@ -937,7 +1005,7 @@ async def api_connect_cable(req: ConnectCableReq) -> dict[str, Any]:
         f"{req.from_module}.{req.from_port} -> {req.to_module}.{req.to_port}",
     )
     await state.broadcast()
-    return {"cable": cable}
+    return {"cable": cable, "state": state.snapshot()}
 
 
 @app.delete("/api/cables/{cable_id}")
@@ -960,7 +1028,7 @@ async def api_add_mod_route(req: ModRouteReq) -> dict[str, Any]:
             row["amount"] = max(-1.0, min(1.0, req.amount))
             state.record_event(req.actor, "mod_route", f"{req.source} -> {req.target_module}.{req.target_param} ({row['amount']:+.2f})")
             await state.broadcast()
-            return {"mod_matrix": mm}
+            return {"mod_matrix": mm, "state": state.snapshot()}
     mm.append(
         {
             "source": req.source,
@@ -971,7 +1039,7 @@ async def api_add_mod_route(req: ModRouteReq) -> dict[str, Any]:
     )
     state.record_event(req.actor, "mod_route", f"{req.source} -> {req.target_module}.{req.target_param} ({req.amount:+.2f})")
     await state.broadcast()
-    return {"mod_matrix": mm}
+    return {"mod_matrix": mm, "state": state.snapshot()}
 
 
 @app.delete("/api/modmatrix/{idx}")
@@ -1093,7 +1161,13 @@ async def api_plain_english_command(req: PlainEnglishReq) -> dict[str, Any]:
     text = req.prompt.lower().strip()
     actions: list[str] = []
 
-    # Optional Colab GPU local LLM planner (Ollama / OpenAI-compatible endpoint)
+    # 1. Process Blank Canvas reset FIRST so subsequent theme, BPM, snippet, and module commands apply cleanly!
+    is_blank_req = any(k in text for k in ("blank canvas", "black canvas", "new blank", "clear canvas", "start from scratch"))
+    if is_blank_req:
+        await api_new_blank_project(NewProjectReq(name="Custom FM-1 Firmware", actor=req.actor))
+        actions.append("Reset workspace to Blank Black Canvas")
+
+    # 2. Optional Colab GPU / Gemini LLM planner (google.colab.ai bridge or Ollama)
     llm_url = os.environ.get("FM1_AGENT_LLM_URL", "").strip()
     if llm_url:
         try:
@@ -1142,21 +1216,52 @@ async def api_plain_english_command(req: PlainEnglishReq) -> dict[str, Any]:
         except Exception:
             pass
 
-    # Deterministic fast UI / Feature / Settings / Rack command parser (works offline + with GPU agent)
-    if "pathfinder" in text or "generative" in text or "matrix" in text:
-        await api_load_bank("pathfinder-generative-live", actor=req.actor)
-        actions.append("Loaded Pathfinder-16 + Euclid + Move Live pack")
-    elif "dual" in text or "analog" in text or "brass" in text:
-        await api_load_bank("dual-sync-analog-brass", actor=req.actor)
-        actions.append("Loaded Dual-Sync Analog Poly-Mod Brass pack")
-    elif "wavetable" in text or "bass" in text or "wobble" in text:
-        await api_load_bank("wavetable-morph-bass", actor=req.actor)
-        actions.append("Loaded Wavetable Morph Sub-Bass pack")
-    elif "starter" in text or "reset" in text or "vcv" in text:
-        await api_load_bank("vcv-modular-starter", actor=req.actor)
-        actions.append("Loaded VCV Rack 2 Starter Modular pack")
+    # 3. Explicit bank loading (only when user asks to load a bank/pack/preset and not starting from blank canvas)
+    wants_bank = (not is_blank_req) and any(w in text for w in ("load ", "bank", "pack", "preset", "starter"))
+    if wants_bank:
+        if "pathfinder" in text or "generative" in text:
+            await api_load_bank("pathfinder-generative-live", actor=req.actor)
+            actions.append("Loaded Pathfinder-16 + Euclid + Move Live pack")
+        elif "dual" in text or "analog" in text or "brass" in text:
+            await api_load_bank("dual-sync-analog-brass", actor=req.actor)
+            actions.append("Loaded Dual-Sync Analog Poly-Mod Brass pack")
+        elif "wavetable" in text or "bass" in text or "wobble" in text:
+            await api_load_bank("wavetable-morph-bass", actor=req.actor)
+            actions.append("Loaded Wavetable Morph Sub-Bass pack")
+        elif "starter" in text or "vcv" in text:
+            await api_load_bank("vcv-modular-starter", actor=req.actor)
+            actions.append("Loaded VCV Rack 2 Starter Modular pack")
 
-    # UI Designer commands
+    # 4. Library Import & Snippet Insertion commands via AI Agent
+    if "import" in text:
+        for lib in list_libraries():
+            if not lib.get("clonable", True):
+                continue
+            short = lib["repo"].split("/")[-1].lower()
+            if short in text or lib["repo"].lower() in text:
+                await api_import_library(ImportLibraryReq(repo=lib["repo"], actor=req.actor))
+                actions.append(f"Imported library {lib['repo']}")
+    if "snippet" in text or "example" in text:
+        snip_hints = [
+            ("q15_fm_op", ("fm ", "2-op", "operator", "q15_fm")),
+            ("q15_svf_filter", ("svf", "chamberlin", "filter snippet")),
+            ("pathfinder_step", ("pathfinder snippet", "matrix snippet")),
+            ("euclid_rhythm", ("euclid", "bjorklund", "polyrhythm")),
+            ("tft_scope_widget", ("tft", "screen", "lcd", "widget")),
+            ("midi_soft_thru", ("midi", "thru")),
+            ("rust_wt_osc", ("rust", "wavetable", "morph")),
+        ]
+        matched_id = None
+        for sid, hints in snip_hints:
+            if sid in text or any(h in text for h in hints):
+                matched_id = sid
+                break
+        if matched_id:
+            await api_insert_snippet(InsertSnippetReq(snippet_id=matched_id, add_module=True, actor=req.actor))
+            sn_name = next((s["name"] for s in EXAMPLE_SNIPPETS if s["id"] == matched_id), matched_id)
+            actions.append(f"Inserted example snippet '{sn_name}'")
+
+    # 5. UI Designer commands
     theme_map = [
         (("purple", "violet", "synthwave", "neon"), ("Synth Violet", "#a855f7")),
         (("green", "lime", "acid", "emerald"), ("Acid Lime", "#10b981")),
@@ -1182,7 +1287,7 @@ async def api_plain_english_command(req: PlainEnglishReq) -> dict[str, Any]:
         await api_design_ui(UiDesignReq(meter_style="needle", actor=req.actor))
         actions.append("Set K1-K4 meter style to rotary needle dials")
 
-    # Settings commands (BPM, MIDI channel, Move mode, Polyphony)
+    # 6. Settings commands (BPM, MIDI channel, Move mode, Polyphony)
     m_bpm = re.search(r"\b(?:bpm|tempo)\s*(?:to|=)?\s*(\d{2,3})\b|\b(\d{2,3})\s*bpm\b", text)
     if m_bpm:
         bpm_val = max(40, min(240, int(m_bpm.group(1) or m_bpm.group(2))))
@@ -1203,7 +1308,7 @@ async def api_plain_english_command(req: PlainEnglishReq) -> dict[str, Any]:
         await api_update_settings(SettingsUpdateReq(move_mode="STANDALONE", actor=req.actor))
         actions.append("Switched Move bridge to STANDALONE mode")
 
-    # Feature toggles
+    # 7. Feature toggles
     disable = any(w in text for w in ("disable", "turn off", "off ", "remove"))
     for kw, fkey in (
         ("wifi", "wifi_rx"),
@@ -1217,37 +1322,7 @@ async def api_plain_english_command(req: PlainEnglishReq) -> dict[str, Any]:
             await api_toggle_feature(FeatureToggleReq(feature=fkey, enabled=not disable, actor=req.actor))
             actions.append(f"{'Disabled' if disable else 'Enabled'} firmware feature '{fkey}'")
 
-    # Blank Canvas, Library Import & Snippet Insertion commands via AI Agent
-    if any(k in text for k in ("blank canvas", "black canvas", "new blank", "clear canvas", "start from scratch")):
-        await api_new_blank_project(NewProjectReq(name="Custom FM-1 Firmware", actor=req.actor))
-        actions.append("Reset workspace to Blank Black Canvas")
-    if "import" in text:
-        for lib in list_libraries():
-            short = lib["repo"].split("/")[-1].lower()
-            if short in text or lib["repo"].lower() in text:
-                await api_import_library(ImportLibraryReq(repo=lib["repo"], actor=req.actor))
-                actions.append(f"Imported library {lib['repo']}")
-    if "snippet" in text or "example" in text:
-        snip_hints = [
-            ("q15_fm_op", ("fm ", "2-op", "operator", "q15_fm")),
-            ("q15_svf_filter", ("svf", "chamberlin", "filter snippet")),
-            ("pathfinder_step", ("pathfinder", "matrix")),
-            ("euclid_rhythm", ("euclid", "bjorklund", "polyrhythm")),
-            ("tft_scope_widget", ("tft", "screen", "lcd", "widget")),
-            ("midi_soft_thru", ("midi", "thru")),
-            ("rust_wt_osc", ("rust", "wavetable", "morph")),
-        ]
-        matched_id = None
-        for sid, hints in snip_hints:
-            if sid in text or any(h in text for h in hints):
-                matched_id = sid
-                break
-        if matched_id:
-            await api_insert_snippet(InsertSnippetReq(snippet_id=matched_id, add_module=True, actor=req.actor))
-            sn_name = next((s["name"] for s in EXAMPLE_SNIPPETS if s["id"] == matched_id), matched_id)
-            actions.append(f"Inserted example snippet '{sn_name}'")
-
-    # Module additions
+    # 8. Module additions
     if "euclid" in text and not any(m["type"] == "euclid_pulse" for m in state.project["modules"]):
         await api_add_module(AddModuleReq(type="euclid_pulse", label="EUCLID", actor=req.actor))
         actions.append("Added Euclid + Seed Polyrhythm Generator")
@@ -1368,6 +1443,73 @@ async def api_save_custom_code(req: CustomCodeReq) -> dict[str, Any]:
     return {"ok": True, "state": state.snapshot()}
 
 
+class CloneVcvReq(BaseModel):
+    slug: str
+    actor: str = "user"
+
+
+@app.get("/api/fm1/reference")
+async def api_fm1_reference() -> dict[str, Any]:
+    return get_fm1_reference()
+
+
+@app.get("/api/vcv/library")
+async def api_vcv_library(q: str = "", limit: int = 24) -> dict[str, Any]:
+    manifests_dir = ROOT_DIR / "vendor" / "vcv" / "library" / "manifests"
+    if not manifests_dir.exists():
+        return {"installed": False, "total": 0, "plugins": []}
+    ql = q.strip().lower()
+    plugins: list[dict[str, Any]] = []
+    for mp in sorted(manifests_dir.glob("*.json")):
+        try:
+            data = json.loads(mp.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        slug = data.get("slug", mp.stem)
+        name = data.get("name", slug)
+        brand = data.get("brand", "")
+        mods = data.get("modules", [])
+        hay = f"{slug} {name} {brand} " + " ".join(
+            f"{m.get('name', '')} {' '.join(m.get('tags', []))}" for m in mods[:20]
+        )
+        if ql and ql not in hay.lower():
+            continue
+        plugins.append(
+            {
+                "slug": slug,
+                "name": name,
+                "brand": brand,
+                "license": data.get("license", ""),
+                "modules": len(mods),
+                "open_source": bool(data.get("sourceUrl")),
+                "source_url": data.get("sourceUrl", ""),
+            }
+        )
+        if len(plugins) >= max(1, min(100, limit)):
+            break
+    return {"installed": True, "total": len(plugins), "plugins": plugins}
+
+
+@app.post("/api/vcv/library/clone")
+async def api_vcv_library_clone(req: CloneVcvReq) -> dict[str, Any]:
+    safe_slug = re.sub(r"[^a-zA-Z0-9._-]+", "", req.slug)
+    if not safe_slug:
+        raise HTTPException(status_code=400, detail="Invalid VCV plugin slug")
+    proc = await asyncio.to_thread(
+        subprocess.run,
+        ["python3", str(ROOT_DIR / "scripts" / "vcv_library_fetch.py"), "clone", safe_slug],
+        cwd=str(ROOT_DIR),
+        capture_output=True,
+        text=True,
+        timeout=150,
+    )
+    if proc.returncode != 0:
+        raise HTTPException(status_code=500, detail=f"VCV clone failed: {proc.stderr or proc.stdout}")
+    state.record_event(req.actor, "clone_vcv", f"Cloned VCV Library plugin '{safe_slug}'")
+    await state.broadcast()
+    return {"ok": True, "slug": safe_slug, "output": (proc.stdout or "").strip()[-400:], "state": state.snapshot()}
+
+
 @app.get("/api/libraries")
 async def api_list_libraries() -> list[dict[str, Any]]:
     return list_libraries()
@@ -1381,12 +1523,13 @@ async def api_import_library(req: ImportLibraryReq) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=f"Library '{req.repo}' not found in vendor/MANIFEST.json")
     dest = ROOT_DIR / match["dir"]
     if not dest.exists():
-        proc = subprocess.run(
+        proc = await asyncio.to_thread(
+            subprocess.run,
             ["bash", str(ROOT_DIR / "scripts" / "fetch-vendor.sh"), "--repo", match["repo"], match["dir"]],
             cwd=str(ROOT_DIR),
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=150,
         )
         if proc.returncode != 0:
             raise HTTPException(status_code=500, detail=f"Library import failed: {proc.stderr or proc.stdout}")
@@ -1447,7 +1590,10 @@ async def api_save_backup(req: SaveBackupReq) -> dict[str, Any]:
 
 @app.post("/api/firmware/restore/upload")
 async def api_upload_restore_fwsc(req: RestoreUploadReq) -> dict[str, Any]:
-    raw = base64.b64decode(req.data_b64)
+    try:
+        raw = base64.b64decode(req.data_b64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid base64 firmware payload: {exc}") from exc
     if len(raw) < 1024:
         raise HTTPException(status_code=400, detail="Uploaded file is too small to be a valid FM-1 .fwsc image.")
     safe = re.sub(r"[^a-zA-Z0-9._-]+", "_", Path(req.filename).name)
@@ -1494,16 +1640,25 @@ async def api_build_firmware(req: BuildFirmwareReq) -> dict[str, Any]:
         if req.target == "fm1_open"
         else ROOT_DIR / "firmware" / "build_fm1_modular_rack.py"
     )
-    proc = subprocess.run(["python3", str(script)], cwd=str(ROOT_DIR), capture_output=True, text=True, timeout=120)
+    proc = await asyncio.to_thread(
+        subprocess.run,
+        ["python3", str(script)],
+        cwd=str(ROOT_DIR),
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
     if proc.returncode != 0:
         raise HTTPException(status_code=500, detail=f"Build failed:\n{proc.stdout}\n{proc.stderr}")
     res = json.loads(proc.stdout)
+    res.setdefault("bytes", res.get("fwsc_bytes", 0))
+    res.setdefault("ok", True)
     res["target"] = req.target
     res["download_url"] = f"/api/firmware/download/{req.target}"
     state.last_build = res
-    state.record_event(req.actor, "build_firmware", f"Built {Path(res['fwsc']).name} ({res.get('bytes', res.get('fwsc_bytes'))} B)")
+    state.record_event(req.actor, "build_firmware", f"Built {Path(res['fwsc']).name} ({res['bytes']} B)")
     await state.broadcast()
-    return res
+    return {**res, "state": state.snapshot()}
 
 
 @app.get("/api/firmware/download/{target}")
@@ -1525,7 +1680,7 @@ async def api_emulate(req: EmulateReq) -> dict[str, Any]:
         return {"ok": False, "error": "fm1-emu binary not found; run env-setup.sh"}
     fw = Path(req.firmware_path) if req.firmware_path else (ROOT_DIR / "build" / "FM1_MODULAR_RACK.fwsc")
     if not fw.exists():
-        proc = subprocess.run([emu_bin, "--version"], capture_output=True, text=True, timeout=5)
+        proc = await asyncio.to_thread(subprocess.run, [emu_bin, "--version"], capture_output=True, text=True, timeout=5)
         return {
             "ok": True,
             "emulator_version": proc.stdout.strip() or proc.stderr.strip(),
@@ -1541,7 +1696,7 @@ async def api_emulate(req: EmulateReq) -> dict[str, Any]:
         "--wav", str(out_wav),
         "--snap", str(snap_ms),
     ]
-    proc = subprocess.run(cmd, cwd=str(EMU_DIR), capture_output=True, text=True, timeout=90)
+    proc = await asyncio.to_thread(subprocess.run, cmd, cwd=str(EMU_DIR), capture_output=True, text=True, timeout=90)
     wav_info: dict[str, Any] = {}
     if out_wav.exists():
         data, sr = sf.read(str(out_wav))
@@ -1568,7 +1723,7 @@ async def api_emulate(req: EmulateReq) -> dict[str, Any]:
     state.last_emulation = res
     state.record_event(req.actor, "emulate", f"fm1-emu ran {fw.name} ({req.ms}ms, peak={wav_info.get('peak', 0)})")
     await state.broadcast()
-    return res
+    return {**res, "state": state.snapshot()}
 
 
 @app.get("/api/emulate/lcd.png")

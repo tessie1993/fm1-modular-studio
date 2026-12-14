@@ -354,6 +354,8 @@
           <option value="fm1">FM-1 Firmware &amp; Templates</option>
           <option value="fm1_wireless_and_ui">Wi-Fi, Move &amp; TFT UI</option>
           <option value="fm1_recovery">Recovery &amp; Bootloaders</option>
+          <option value="fm1_workbenches">FM-1 Workbenches &amp; Emulators</option>
+          <option value="fm1_build_tools">FM-1 Build Tools &amp; SDKs</option>
         </select>
       </div>
       <div class="grid2" style="margin-top:12px;">
@@ -371,6 +373,16 @@
         </div>
       </div>
       <div class="card" style="margin-top:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h4 style="margin:0;">🎛 VCV Rack 2 Library Explorer (646 Open-Source Plugins)</h4>
+          <div style="display:flex;gap:6px;flex:1;max-width:460px;">
+            <input id="vcvLibQuery" placeholder="Search 646 VCV plugins (e.g. wavetable, fm, euclid, ladder)…" style="flex:1;" onkeydown="if(event.key==='Enter')searchVcvLibrary()" />
+            <button class="primary" onclick="searchVcvLibrary()">🔍 Search VCV</button>
+          </div>
+        </div>
+        <div id="vcvLibResults" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;max-height:220px;overflow:auto;font-size:11px;color:var(--muted);">Search 646 VCV Rack 2 Library plugins to inspect &amp; clone open-source DSP references into <code>vendor/vcv/</code>.</div>
+      </div>
+      <div class="card" style="margin-top:12px;">
         <h4 style="margin:0 0 8px;">📦 Open-Source Libraries Catalog (Cloned On Demand in Colab / Cloud)</h4>
         <div id="librariesGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;max-height:340px;overflow:auto;"></div>
       </div>
@@ -381,33 +393,38 @@
       <div class="toolbar">
         <button class="primary" onclick="buildFirmware('modular_rack')">⚙️ Export FM1_MODULAR_RACK.fwsc</button>
         <button onclick="buildFirmware('fm1_open')">⚙️ Export FM1_MODULAR_OPEN.fwsc</button>
-        <button class="primary" onclick="runEmulatorTest()">🧪 Test on fm1-emu (WAV + LCD)</button>
+        <button class="primary" onclick="runEmulatorTest()">🧪 Test Selected on fm1-emu (WAV + LCD)</button>
+        <input id="backupNameInput" placeholder="Snapshot name (optional)…" style="width:170px;" />
         <button onclick="saveFirmwareBackup()">💾 Save Restore Snapshot</button>
-        <a id="dlFwsc" href="/api/firmware/download/modular_rack" style="display:none;"><button class="primary">⬇ Download .fwsc</button></a>
+        <a id="dlFwsc" href="/api/firmware/download/modular_rack" download style="display:none;padding:6px 10px;border-radius:6px;background:var(--accent);color:#041016;font-weight:700;font-size:12px;text-decoration:none;">⬇ Download .fwsc</a>
         <span id="midiStatus" class="badge">MIDI: Idle</span>
       </div>
       <div id="toolchainBadges" style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;"></div>
 
       <div class="grid2" style="margin-bottom:12px;">
         <div class="card">
-          <h4 style="margin:0 0 8px;">🔌 FM-1 Hardware Update &amp; Restore Tool (WebMIDI + Rescue)</h4>
+          <h4 style="margin:0 0 8px;">🔌 FM-1 Hardware Update &amp; Restore Tool (WebMIDI + Rescue + Unbricker)</h4>
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
             <button class="primary" onclick="connectWebMidi()">🎹 1. Connect USB-C FM-1 (WebMIDI)</button>
-            <button class="primary" onclick="flashSelectedFwscWebMidi()">⚡ 2. Update / Flash Selected .fwsc</button>
+            <button class="primary" onclick="flashSelectedFwscWebMidi()">⚡ 2. Stream SysEx Preview to FM-1</button>
             <button onclick="document.getElementById('restoreFwscInput').click()">📂 Upload Backup .fwsc</button>
             <input id="restoreFwscInput" type="file" accept=".fwsc" style="display:none;" onchange="uploadRestoreFwsc(this)" />
           </div>
-          <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:6px;">Active Firmware / Restore Image:
+          <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:6px;">Active Firmware / Restore Image (used by Emulate, Flash &amp; Download):
             <select id="backupSelect" style="width:100%;margin-top:3px;"></select>
           </label>
           <div style="background:#080b10;border:1px solid var(--border);border-radius:6px;height:12px;overflow:hidden;margin-bottom:6px;">
             <div id="flashProgressBar" style="height:100%;width:0%;background:linear-gradient(90deg,#06b6d4,#10b981);transition:width 0.15s;"></div>
           </div>
-          <div id="flashStatusText" style="font-size:11px;color:#94a3b8;margin-bottom:8px;">Connect FM-1 over USB-C in Chrome/Edge, or download .fwsc and use CLI flasher/rescue below.</div>
+          <div id="flashStatusText" style="font-size:11px;color:#94a3b8;margin-bottom:8px;">Connect FM-1 over USB-C in Chrome/Edge, or download .fwsc and use verified OTA/Rescue/Unbricker CLI tools below.</div>
           <div id="backupsList" style="display:flex;flex-direction:column;gap:5px;max-height:130px;overflow:auto;"></div>
-          <pre style="margin:8px 0 0;font-size:10px;max-height:95px;color:#cbd5e1;"># Linux/Mac/Win CLI Update &amp; Recovery Rescue (Hold OCT- on power-on for Rescue Mode):
-python3 vendor/fm1/fm1-custom-fw/fm1_flasher.py build/FM1_MODULAR_RACK.fwsc
-python3 vendor/fm1/recovery/fm1_rescue.py --restore build/backups/&lt;backup&gt;.fwsc</pre>
+          <pre id="fm1RecoveryCmds" style="margin:8px 0 0;font-size:10px;max-height:125px;color:#cbd5e1;"># Verified M-VAVE FM-1 Update, Mask-ROM Rescue &amp; Unbrick CLI Commands:
+# 1) USB-MIDI OTA Flasher (FM-1-RE):
+python3 vendor/fm1/FM-1-RE/tools/fm1_ota.py build/FM1_MODULAR_RACK.fwsc
+# 2) Linux Mask-ROM Rescue (Hold OCT- on power-on):
+sudo python3 vendor/fm1/recovery/fm1_rescue.py --check build/backups/&lt;backup&gt;.fwsc
+# 3) Cross-Platform Unbricker (Windows/macOS/Linux):
+python3 vendor/fm1/recovery/MvaveFM1Unbricker/fm1_unbrick.py --dry-run recover build/backups/&lt;backup&gt;.fwsc</pre>
         </div>
 
         <div class="card">
@@ -416,11 +433,13 @@ python3 vendor/fm1/recovery/fm1_rescue.py --restore build/backups/&lt;backup&gt;
             <img id="emuLcdImg" width="160" height="160" style="border:1px solid var(--border);border-radius:6px;background:#05070c;image-rendering:pixelated;display:none;" />
             <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
               <audio id="emuAudio" controls style="width:100%;display:none;"></audio>
-              <pre id="emuOut" style="margin:0;max-height:140px;">Click "Export FM1_MODULAR_RACK.fwsc" then "Test on fm1-emu"…</pre>
+              <pre id="emuOut" style="margin:0;max-height:140px;">Click "Export FM1_MODULAR_RACK.fwsc" or "Export FM1_MODULAR_OPEN.fwsc", then "Test Selected on fm1-emu"…</pre>
             </div>
           </div>
           <h4 style="margin:10px 0 6px;">Firmware Build Report (<code>pi32v2</code>)</h4>
-          <pre id="buildOut" style="margin:0;max-height:125px;">Ready to compile your custom canvas into a flashable .fwsc package…</pre>
+          <pre id="buildOut" style="margin:0;max-height:110px;">Ready to compile your custom canvas into a flashable .fwsc package…</pre>
+          <h4 style="margin:10px 0 6px;">Hardware Specs &amp; Pinout Budget (<code>AC791N / pi32v2</code>)</h4>
+          <div id="fm1HardwareRef" style="font-size:11px;color:#cbd5e1;line-height:1.45;">Loading M-VAVE FM-1 hardware reference…</div>
         </div>
       </div>
 
@@ -563,6 +582,7 @@ function playTestChord() {
 }
 
 let MIDI_ACCESS = null;
+let ACTIVE_FW_TARGET = 'modular_rack';
 
 function switchTabById(id) {
   const btn = document.querySelector(`.tab[data-tab="${id}"]`);
@@ -576,9 +596,14 @@ async function api(path, method = 'GET', body = null) {
   const ct = res.headers.get('content-type') || '';
   if (!res.ok) throw new Error(await res.text());
   const data = ct.includes('application/json') ? await res.json() : await res.text();
-  if (data && typeof data === 'object' && data.state) {
-    STATE = data.state;
-    renderAll();
+  if (data && typeof data === 'object') {
+    if (data.state) {
+      STATE = data.state;
+      renderAll();
+    } else if (data.project && data.catalog) {
+      STATE = data;
+      renderAll();
+    }
   }
   return data;
 }
@@ -1077,6 +1102,7 @@ async function refreshCode() {
   document.getElementById('codeRust').textContent = await api('/api/export/rust');
 }
 async function buildFirmware(target) {
+  ACTIVE_FW_TARGET = target;
   const out = document.getElementById('buildOut');
   out.textContent = `Compiling ${target} for JieLi pi32v2…`;
   try {
@@ -1086,15 +1112,22 @@ async function buildFirmware(target) {
     dl.href = res.download_url;
     dl.style.display = 'inline-block';
     refreshCode();
+    return res;
   } catch (e) {
     out.textContent = 'Build error: ' + e.message;
+    throw e;
   }
 }
 async function runEmulatorTest() {
   const out = document.getElementById('emuOut');
-  out.textContent = 'Running fm1-emu (600 ms AC791N hardware emulation + MIDI chord + 240x240 LCD capture)…';
+  const sel = document.getElementById('backupSelect');
+  const selectedOpt = sel && sel.selectedOptions && sel.selectedOptions[0];
+  const fwPath = selectedOpt ? (selectedOpt.dataset.path || '') : '';
+  out.textContent = `Running fm1-emu (600 ms AC791N emulation on ${fwPath ? fwPath.split('/').pop() : ACTIVE_FW_TARGET})…`;
   try {
-    const res = await api('/api/emulate', 'POST', { ms: 600, actor: 'user' });
+    const payload = { ms: 600, actor: 'user' };
+    if (fwPath) payload.firmware_path = fwPath;
+    const res = await api('/api/emulate', 'POST', payload);
     out.textContent = JSON.stringify({ ok: res.ok, fwsc: res.fwsc, wav: res.wav }, null, 2);
     if (res.lcd_url) {
       const img = document.getElementById('emuLcdImg');
@@ -1112,16 +1145,17 @@ async function connectWebMidi() {
   const badge = document.getElementById('midiStatus');
   if (!navigator.requestMIDIAccess) { badge.textContent = 'WebMIDI unavailable'; return; }
   try {
-    const access = await navigator.requestMIDIAccess({ sysex: true });
+    MIDI_ACCESS = await navigator.requestMIDIAccess({ sysex: true });
     let count = 0;
-    for (const input of access.inputs.values()) {
+    for (const input of MIDI_ACCESS.inputs.values()) {
       count++;
       input.onmidimessage = (m) => {
         const [st, d1, d2] = m.data;
         if ((st & 0xf0) === 0x90 && d2 > 0) playNote(d1, 0.5);
       };
     }
-    badge.textContent = `MIDI: ${count} port(s) live`;
+    const outCount = Array.from(MIDI_ACCESS.outputs.values()).length;
+    badge.textContent = `MIDI: ${count} in / ${outCount} out`;
     badge.className = 'badge ok';
   } catch (e) {
     badge.textContent = 'MIDI denied: ' + e.message;
@@ -1275,7 +1309,7 @@ async function quickAddMod(type, label) {
 }
 
 async function newBlankCanvas() {
-  const name = prompt('New FM-1 Firmware Project Name:', 'Custom FM-1 Firmware') || 'Custom FM-1 Firmware';
+  const name = 'Custom FM-1 Firmware';
   await api('/api/project/new', 'POST', { name, actor: 'user' });
   switchTabById('rack');
   setSuiteStatus(`Started Blank Black Canvas: ${name}`);
@@ -1290,7 +1324,7 @@ async function loadProjectFile(input) {
     setSuiteStatus(`Loaded project "${proj.name || file.name}"`);
     switchTabById('rack');
   } catch (e) {
-    alert('Failed to load project JSON: ' + e.message);
+    setSuiteStatus('Failed to load project JSON: ' + e.message);
   } finally {
     input.value = '';
   }
@@ -1298,8 +1332,49 @@ async function loadProjectFile(input) {
 
 async function quickExportFirmware() {
   switchTabById('code');
-  await buildFirmware('modular_rack');
-  setSuiteStatus('Exported FM1_MODULAR_RACK.fwsc — ready to download or flash!');
+  try {
+    const res = await buildFirmware(ACTIVE_FW_TARGET || 'modular_rack');
+    setSuiteStatus(`Exported ${res.fwsc.split('/').pop()} (${res.bytes || res.fwsc_bytes} B) — ready to download or emulate!`);
+  } catch (e) {
+    setSuiteStatus('Firmware export failed: ' + e.message);
+  }
+}
+
+async function searchVcvLibrary() {
+  const q = encodeURIComponent(document.getElementById('vcvLibQuery')?.value || '');
+  const box = document.getElementById('vcvLibResults');
+  if (!box) return;
+  box.textContent = 'Searching VCV Rack 2 Library manifests…';
+  try {
+    const res = await api(`/api/vcv/library?q=${q}&limit=24`);
+    if (!res.installed) {
+      box.innerHTML = `<div style="grid-column:1/-1;">VCV Library index not cloned yet on this runtime. <button class="primary" onclick="importLibrary('VCVRack/library', this)">⬇ Fetch 646-Plugin VCV Library Index</button></div>`;
+      return;
+    }
+    box.innerHTML = (res.plugins || []).map(p => `
+      <div style="border:1px solid var(--border);border-radius:6px;padding:7px;background:#0c111b;display:flex;flex-direction:column;gap:4px;">
+        <div style="display:flex;justify-content:space-between;gap:4px;">
+          <strong style="color:#e2e8f0;">${p.name}</strong>
+          <span class="badge">${p.modules} mods</span>
+        </div>
+        <div style="font-size:10px;color:var(--muted);">${p.brand || p.slug} • ${p.license || 'OSS'}</div>
+        <button onclick="cloneVcvPlugin('${p.slug}', this)" ${p.open_source ? '' : 'disabled'}>${p.open_source ? '⬇ Clone DSP Source' : 'Closed Source'}</button>
+      </div>`).join('') || '<div>No matching VCV Library plugins found.</div>';
+  } catch (e) {
+    box.textContent = 'VCV Library search error: ' + e.message;
+  }
+}
+
+async function cloneVcvPlugin(slug, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = 'Cloning…'; }
+  try {
+    const res = await api('/api/vcv/library/clone', 'POST', { slug, actor: 'user-vcv' });
+    setSuiteStatus(`Cloned VCV plugin '${slug}' -> ${res.output || 'vendor/vcv/'}`);
+    if (btn) btn.textContent = '✓ Cloned';
+  } catch (e) {
+    setSuiteStatus('VCV clone error: ' + e.message);
+    if (btn) { btn.disabled = false; btn.textContent = '⬇ Clone DSP Source'; }
+  }
 }
 
 function renderLibrariesAndSnippets() {
@@ -1349,7 +1424,7 @@ function renderLibrariesAndSnippets() {
           <span class="badge ${l.installed ? 'ok' : ''}">${l.installed ? 'Local' : 'Cloud'}</span>
         </div>
         <div style="font-size:10px;color:var(--muted);flex:1;">${l.role}</div>
-        <button class="${linked ? '' : 'primary'}" onclick="importLibrary('${l.repo}', this)">${linked ? '✓ Imported' : (l.installed ? '+ Link to Project' : '⬇ Clone & Import')}</button>
+        ${l.clonable !== false ? `<button class="${linked ? '' : 'primary'}" onclick="importLibrary('${l.repo}', this)">${linked ? '✓ Imported' : (l.installed ? '+ Link to Project' : '⬇ Clone & Import')}</button>` : `<span class="badge ok">Bundled Tool (${l.dir})</span>`}
       </div>`;
     }).join('') || '<div style="color:var(--muted);font-size:12px;">No libraries matched your filter.</div>';
   }
@@ -1362,7 +1437,7 @@ async function importLibrary(repo, btn) {
     await api('/api/libraries/import', 'POST', { repo, actor: 'user-lib' });
     setSuiteStatus(`Imported library ${repo}`);
   } catch (e) {
-    alert('Library import error: ' + e.message);
+    setSuiteStatus('Library import error: ' + e.message);
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -1386,7 +1461,7 @@ function renderBackups() {
   if (sel) {
     const prev = sel.value;
     sel.innerHTML = backups.map(b =>
-      `<option value="${b.download_url}">${b.filename} (${(b.bytes/1024).toFixed(1)} KB • ${b.kind} • sha:${b.sha256})</option>`
+      `<option value="${b.download_url}" data-path="${b.path || ''}">${b.filename} (${(b.bytes/1024).toFixed(1)} KB • ${b.kind} • sha:${b.sha256})</option>`
     ).join('') || '<option value="">No .fwsc firmware built or uploaded yet</option>';
     if (prev && backups.some(b => b.download_url === prev)) sel.value = prev;
   }
@@ -1395,18 +1470,31 @@ function renderBackups() {
     list.innerHTML = backups.map(b => `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 8px;background:#0d121d;border:1px solid var(--border);border-radius:5px;font-size:11px;">
         <span><strong>${b.filename}</strong> <span style="color:var(--muted);">(${(b.bytes/1024).toFixed(1)} KB • ${b.sha256})</span></span>
-        <a href="${b.download_url}" download><button style="padding:3px 8px;font-size:11px;">⬇ Download</button></a>
+        <a href="${b.download_url}" download style="padding:3px 8px;font-size:11px;border:1px solid var(--border);border-radius:5px;color:#e2e8f0;text-decoration:none;background:#161e2e;">⬇ Download</a>
       </div>`).join('') || '<div style="font-size:11px;color:var(--muted);">Export a firmware or upload a backup .fwsc to populate the restore list.</div>';
+  }
+  const refBox = document.getElementById('fm1HardwareRef');
+  const ref = STATE.fm1_reference;
+  if (refBox && ref) {
+    const hw = ref.hardware || {};
+    const toolsHtml = (ref.tools || []).map(t =>
+      `<span class="badge ${t.installed ? 'ok' : ''}">${t.installed ? '✓' : '○'} ${t.name}</span>`
+    ).join(' ');
+    refBox.innerHTML = `
+      <div><b>SoC:</b> ${hw.soc || ''} | <b>Display:</b> ${hw.display || ''}</div>
+      <div><b>Budget:</b> ${hw.flash_budget || ''} | <b>Keys:</b> ${ref.keyboard || ''}</div>
+      <div><b>14 Buttons:</b> ${(ref.buttons || []).join(', ')}</div>
+      <div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:4px;">${toolsHtml}</div>`;
   }
 }
 
 async function saveFirmwareBackup() {
-  const name = prompt('Backup snapshot name (leave blank for timestamp):', '') || '';
+  const name = (document.getElementById('backupNameInput')?.value || '').trim();
   try {
-    const res = await api('/api/firmware/backup/save', 'POST', { name, target: 'modular_rack', actor: 'user-backup' });
-    setSuiteStatus(`Saved restore backup: ${res.filename}`);
+    const res = await api('/api/firmware/backup/save', 'POST', { name, target: ACTIVE_FW_TARGET || 'modular_rack', actor: 'user-backup' });
+    setSuiteStatus(`Saved restore backup (${ACTIVE_FW_TARGET}): ${res.filename}`);
   } catch (e) {
-    alert(e.message);
+    setSuiteStatus('Backup error: ' + e.message);
   }
 }
 
@@ -1422,7 +1510,7 @@ async function uploadRestoreFwsc(input) {
     const res = await api('/api/firmware/restore/upload', 'POST', { filename: file.name, data_b64: btoa(bin), actor: 'user-restore' });
     setSuiteStatus(`Loaded restore .fwsc: ${res.filename} (${res.bytes} B)`);
   } catch (e) {
-    alert('Restore upload failed: ' + e.message);
+    setSuiteStatus('Restore upload failed: ' + e.message);
   } finally {
     input.value = '';
   }
@@ -1432,9 +1520,9 @@ async function flashSelectedFwscWebMidi() {
   const statusEl = document.getElementById('flashStatusText');
   const bar = document.getElementById('flashProgressBar');
   const url = document.getElementById('backupSelect')?.value;
-  if (!url) { alert('Export a .fwsc firmware or upload a restore .fwsc first!'); return; }
+  if (!url) { statusEl.textContent = 'Export a .fwsc firmware or upload a restore .fwsc first!'; return; }
   if (!navigator.requestMIDIAccess) {
-    statusEl.textContent = 'WebMIDI not supported in this browser/iframe — open in a full Chrome/Edge tab or download .fwsc and use CLI flasher.';
+    statusEl.textContent = 'WebMIDI unavailable in this iframe — open the Full-Screen Tab link or download .fwsc and use fm1_ota.py / fm1_rescue.py below.';
     return;
   }
   try {
@@ -1445,7 +1533,7 @@ async function flashSelectedFwscWebMidi() {
       statusEl.textContent = 'No USB-MIDI FM-1 device detected. Plug in FM-1 over USB-C and click Connect USB-C FM-1.';
       return;
     }
-    statusEl.textContent = `Fetching ${url} and streaming OTA SysEx chunks to ${fm1Out.name}…`;
+    statusEl.textContent = `Fetching ${url} and streaming SysEx frames to ${fm1Out.name}…`;
     const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
     const chunkSize = 240;
     const total = Math.ceil(bytes.length / chunkSize);
@@ -1460,13 +1548,13 @@ async function flashSelectedFwscWebMidi() {
       if (i % 16 === 0 || i === total - 1) {
         const pct = Math.round(((i + 1) / total) * 100);
         bar.style.width = pct + '%';
-        statusEl.textContent = `Flashing ${fm1Out.name}: ${pct}% (${i + 1}/${total} frames)`;
+        statusEl.textContent = `Streaming ${fm1Out.name}: ${pct}% (${i + 1}/${total} frames)`;
         await new Promise(r => setTimeout(r, 4));
       }
     }
-    statusEl.textContent = `Done! Streamed ${bytes.length} bytes to ${fm1Out.name}. Wait for FM-1 reboot (or use CLI flasher if bootloader expects native USB OTA).`;
+    statusEl.textContent = `Streamed ${bytes.length} B to ${fm1Out.name}. For bootloader ACK-verified hardware flashing, use fm1_ota.py or fm1_rescue.py below.`;
   } catch (e) {
-    statusEl.textContent = 'WebMIDI flash error: ' + e.message;
+    statusEl.textContent = 'WebMIDI stream error: ' + e.message;
   }
 }
 
