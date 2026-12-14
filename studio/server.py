@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """
-FM-1 Modular Studio Backend Server (FastAPI + WebSocket + Codegen + Emulator Bridge)
+FM-1 Modular Studio Backend Server (FastAPI + WebSocket + Firmware Builder + fm1-emu Bridge)
 
-Runs both inside the Antigravity Cloud VM and inside Google Colab.
-Provides bidirectional real-time synchronization between:
-  - The graphical Web Editor (VCV Rack + Shrub + FM-1 Open style)
+Runs identically inside the Antigravity Cloud VM and inside Google Colab.
+Synchronizes in real time between:
+  - The graphical Web Editor (VCV Rack 2-inspired modular patchbay, drag-and-drop mod routing,
+    FM-1 hardware pages & K1-K4/button mapper, 128-slot bank librarian, WebMIDI SysEx)
   - AI Agents via REST API and the companion MCP server (`mcp/fm1_studio_mcp.py`)
-  - Local build tools (`fm1-emu`, JieLi pi32v2 clang, Rust/C++ DSP modules)
+  - Real FM-1 pi32v2 firmware compilation (`FM1_MODULAR_RACK.fwsc` & `FM1_MODULAR_OPEN.fwsc`)
+    and live headless verification in `fm1-emu` (WAV audio + 240x240 LCD capture)
 """
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 import shutil
@@ -20,17 +21,22 @@ import time
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+import soundfile as sf
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from PIL import Image
 from pydantic import BaseModel, Field
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 BANKS_DIR = ROOT_DIR / "banks"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 EXPORT_DIR = ROOT_DIR / "build" / "generated"
+EMU_DIR = ROOT_DIR / "build" / "emu_studio"
 EXPORT_DIR.mkdir(parents=True, exist_ok=True)
+(EMU_DIR / "work").mkdir(parents=True, exist_ok=True)
 
 MODULE_CATALOG: dict[str, dict[str, Any]] = {
     "vco_polyblep": {
@@ -49,10 +55,10 @@ MODULE_CATALOG: dict[str, dict[str, Any]] = {
             "level": [0.0, 1.0],
         },
     },
-    "shrub_wavetable": {
-        "name": "Shrub / Serum Wavetable",
+    "wt_morph": {
+        "name": "Wavetable Morph Osc",
         "category": "Oscillator",
-        "source": "crates/fm1-dsp-core/src/lib.rs :: ShrubWavetableOsc",
+        "source": "crates/fm1-dsp-core/src/lib.rs :: WavetableMorphOsc",
         "hp": 12,
         "color": "#06b6d4",
         "inputs": ["VOCT", "WT_CV", "WARP_CV"],
@@ -65,10 +71,10 @@ MODULE_CATALOG: dict[str, dict[str, Any]] = {
             "level": [0.0, 1.0],
         },
     },
-    "prophet600_dual": {
-        "name": "Guru-600 Prophet Dual Osc",
+    "dual_sync_osc": {
+        "name": "Dual-Sync Analog Osc",
         "category": "Oscillator",
-        "source": "cpp/fm1-modules/src/modular_rack.cpp :: ProphetDualOscModule",
+        "source": "cpp/fm1-modules/src/modular_rack.cpp :: DualSyncOscModule",
         "hp": 12,
         "color": "#ef4444",
         "inputs": ["VOCT", "POLYMOD"],
@@ -113,7 +119,7 @@ MODULE_CATALOG: dict[str, dict[str, Any]] = {
             "mode": [0, 2],
         },
     },
-    "moog_ladder": {
+    "ladder_24db": {
         "name": "24dB Transistor Ladder",
         "category": "Filter",
         "source": "crates/fm1-dsp-core/src/lib.rs :: LadderFilter",
@@ -162,7 +168,7 @@ MODULE_CATALOG: dict[str, dict[str, Any]] = {
         },
     },
     "tape_delay": {
-        "name": "Stereo Tape Delay / Chorus",
+        "name": "Stereo Tape Delay",
         "category": "FX",
         "source": "cpp/fm1-modules/src/modular_rack.cpp :: StereoTapeDelayModule",
         "hp": 10,
@@ -195,6 +201,8 @@ MODULE_CATALOG: dict[str, dict[str, Any]] = {
     },
 }
 
+MOD_SOURCES = ["ENV1", "LFO1", "MACRO1", "MACRO2", "MACRO3", "MACRO4", "NOTE", "VELO", "RAND"]
+
 
 class StudioState:
     def __init__(self) -> None:
@@ -204,6 +212,8 @@ class StudioState:
         self.active_note: int | None = None
         self.events: list[dict[str, Any]] = []
         self.clients: set[WebSocket] = set()
+        self.last_build: dict[str, Any] | None = None
+        self.last_emulation: dict[str, Any] | None = None
 
     def _load_default_project(self) -> dict[str, Any]:
         starter = BANKS_DIR / "vcv-modular-starter.fm1pack.json"
@@ -219,18 +229,12 @@ class StudioState:
             "bpm": 120,
             "modules": [],
             "cables": [],
+            "mod_matrix": [],
             "pages": [],
         }
 
     def record_event(self, actor: str, action: str, detail: str) -> None:
-        self.events.append(
-            {
-                "ts": round(time.time(), 2),
-                "actor": actor,
-                "action": action,
-                "detail": detail,
-            }
-        )
+        self.events.append({"ts": round(time.time(), 2), "actor": actor, "action": action, "detail": detail})
         self.events = self.events[-60:]
 
     def snapshot(self) -> dict[str, Any]:
@@ -240,9 +244,12 @@ class StudioState:
             "active_note": self.active_note,
             "project": self.project,
             "catalog": MODULE_CATALOG,
+            "mod_sources": MOD_SOURCES,
             "banks": list_banks(),
             "events": self.events[-20:],
             "toolchain": get_toolchain_status(),
+            "last_build": self.last_build,
+            "last_emulation": self.last_emulation,
         }
 
     async def broadcast(self, event_type: str = "state_update") -> None:
@@ -281,11 +288,11 @@ def list_banks() -> list[dict[str, Any]]:
 
 def get_toolchain_status() -> dict[str, Any]:
     return {
-        "fm1_emu": shutil.which("fm1-emu") or str(Path.home() / ".local/bin/fm1-emu"),
         "fm1_emu_ready": bool(shutil.which("fm1-emu") or (Path.home() / ".local/bin/fm1-emu").exists()),
         "jieli_toolchain_ready": (Path.home() / ".jieli/toolchain").exists(),
         "ac79_sdk_ready": (Path.home() / "fw-AC79_AIoT_SDK").exists(),
         "vcv_rack_sdk_ready": (ROOT_DIR / "vendor/vcv/Rack-SDK").exists(),
+        "vcv_rack_free_ready": (ROOT_DIR / "vendor/vcv/Rack2Free").exists(),
         "colab_cli_ready": bool(shutil.which("colab") or (Path.home() / ".local/bin/colab").exists()),
         "agy_cli_ready": bool(shutil.which("agy") or (Path.home() / ".local/bin/agy").exists()),
         "gitkraken_cli_ready": bool(shutil.which("gk") or (Path.home() / ".local/bin/gk").exists()),
@@ -301,13 +308,14 @@ def generate_c_header(project: dict[str, Any]) -> str:
         "",
         f"#define FM1_MODULAR_MODULE_COUNT {len(project.get('modules', []))}",
         f"#define FM1_MODULAR_CABLE_COUNT  {len(project.get('cables', []))}",
+        f"#define FM1_MODULAR_MOD_COUNT    {len(project.get('mod_matrix', []))}",
         f"#define FM1_MODULAR_PAGE_COUNT   {len(project.get('pages', []))}",
         "",
         "typedef struct {",
         "    const char* id;",
         "    const char* type;",
         "    const char* label;",
-        "    float params[4];",
+        "    int32_t params_q10[4]; /* normalized 0..1000 fixed-point for pi32v2 */",
         "} fm1_mod_desc_t;",
         "",
         "typedef struct {",
@@ -321,10 +329,16 @@ def generate_c_header(project: dict[str, Any]) -> str:
         "static const fm1_mod_desc_t FM1_RACK_MODULES[] = {",
     ]
     for mod in project.get("modules", []):
-        vals = list(mod.get("params", {}).values())[:4]
-        while len(vals) < 4:
-            vals.append(0.0)
-        pstr = ", ".join(f"{float(v):.4f}f" for v in vals)
+        spec = MODULE_CATALOG.get(mod["type"], {})
+        ranges = spec.get("param_ranges", {})
+        qvals = []
+        for pk, pv in list(mod.get("params", {}).items())[:4]:
+            mn, mx = ranges.get(pk, [0.0, 1.0])
+            norm = max(0.0, min(1.0, (float(pv) - mn) / (mx - mn if mx > mn else 1.0)))
+            qvals.append(int(round(norm * 1000)))
+        while len(qvals) < 4:
+            qvals.append(0)
+        pstr = ", ".join(str(v) for v in qvals)
         lines.append(
             f'    {{ "{mod["id"]}", "{mod["type"]}", "{mod.get("label", mod["id"])}", {{ {pstr} }} }},'
         )
@@ -333,9 +347,9 @@ def generate_c_header(project: dict[str, Any]) -> str:
     lines.append("static const fm1_page_desc_t FM1_HARDWARE_PAGES[] = {")
     for pg in project.get("pages", []):
         knobs = pg.get("knobs", {})
-        k = [knobs.get(f"K{i}", {}).get("label", f"K{i}") for i in range(1, 5)]
+        k = [knobs.get(f"K{i}", {}).get("label", f"K{i}")[:8] for i in range(1, 5)]
         lines.append(
-            f'    {{ "{pg.get("name", "PAGE")}", "{k[0]}", "{k[1]}", "{k[2]}", "{k[3]}" }},'
+            f'    {{ "{pg.get("name", "PAGE")[:14]}", "{k[0]}", "{k[1]}", "{k[2]}", "{k[3]}" }},'
         )
     lines.append("};")
     lines.append("")
@@ -356,16 +370,16 @@ def generate_rust_patch(project: dict[str, Any]) -> str:
         if t == "vco_polyblep":
             lines.append(f"    voice.vco.morph = {float(p.get('morph', 0.66)):.4};")
             lines.append(f"    voice.vco.pw = {float(p.get('pw', 0.5)):.4};")
-        elif t == "shrub_wavetable":
-            lines.append(f"    voice.shrub.wt_pos = {float(p.get('wt_pos', 0.35)):.4};")
-            lines.append(f"    voice.shrub.warp = {float(p.get('warp', 0.22)):.4};")
-            lines.append(f"    voice.shrub.unison_detune = {float(p.get('unison', 0.25)) * 0.02:.5};")
+        elif t == "wt_morph":
+            lines.append(f"    voice.wt_morph.wt_pos = {float(p.get('wt_pos', 0.35)):.4};")
+            lines.append(f"    voice.wt_morph.warp = {float(p.get('warp', 0.22)):.4};")
+            lines.append(f"    voice.wt_morph.unison_detune = {float(p.get('unison', 0.25)) * 0.02:.5};")
         elif t == "zdf_svf":
             lines.append(f"    voice.svf.cutoff_hz = {float(p.get('cutoff', 1850)):.2};")
             lines.append(f"    voice.svf.resonance = {float(p.get('resonance', 0.38)):.4};")
             lines.append(f"    voice.drive = {float(p.get('drive', 1.3)):.4};")
             lines.append(f"    voice.filter_mode = {int(p.get('mode', 0))};")
-        elif t == "moog_ladder":
+        elif t == "ladder_24db":
             lines.append(f"    voice.ladder.cutoff_hz = {float(p.get('cutoff', 1200)):.2};")
             lines.append(f"    voice.ladder.resonance = {float(p.get('resonance', 0.44)):.4};")
             lines.append(f"    voice.ladder.drive = {float(p.get('drive', 1.6)):.4};")
@@ -379,7 +393,7 @@ def generate_rust_patch(project: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-app = FastAPI(title="FM-1 Modular Studio", version="1.0.0")
+app = FastAPI(title="FM-1 Modular Studio", version="1.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -412,6 +426,14 @@ class ConnectCableReq(BaseModel):
     actor: str = "user"
 
 
+class ModRouteReq(BaseModel):
+    source: str
+    target_module: str
+    target_param: str
+    amount: float = 0.35
+    actor: str = "user"
+
+
 class PageUpdateReq(BaseModel):
     page_index: int = 0
     name: str | None = None
@@ -434,9 +456,16 @@ class PlainEnglishReq(BaseModel):
     actor: str = "user"
 
 
+class BuildFirmwareReq(BaseModel):
+    target: str = "modular_rack"  # "modular_rack" or "fm1_open"
+    actor: str = "user"
+
+
 class EmulateReq(BaseModel):
     firmware_path: str | None = None
-    seconds: float = Field(default=1.5, ge=0.2, le=10.0)
+    ms: int = Field(default=600, ge=150, le=3000)
+    keys: str = "120-520:midi:903c64,180-520:midi:904064,240-520:midi:904364,300:enc2:+4"
+    actor: str = "user"
 
 
 @app.get("/api/state")
@@ -446,7 +475,7 @@ async def api_state() -> dict[str, Any]:
 
 @app.get("/api/catalog")
 async def api_catalog() -> dict[str, Any]:
-    return {"modules": MODULE_CATALOG}
+    return {"modules": MODULE_CATALOG, "mod_sources": MOD_SOURCES}
 
 
 @app.get("/api/banks")
@@ -460,6 +489,7 @@ async def api_load_bank(bank_id: str, actor: str = "user") -> dict[str, Any]:
     if not path.exists():
         raise HTTPException(status_code=404, detail=f"Bank '{bank_id}' not found")
     state.project = json.loads(path.read_text(encoding="utf-8"))
+    state.project.setdefault("mod_matrix", [])
     state.active_bank_id = bank_id
     state.active_page_index = 0
     state.record_event(actor, "load_bank", f"Loaded bank '{state.project.get('name', bank_id)}'")
@@ -514,8 +544,10 @@ async def api_remove_module(module_id: str, actor: str = "user") -> dict[str, An
     if len(state.project["modules"]) == before:
         raise HTTPException(status_code=404, detail=f"Module '{module_id}' not found")
     state.project["cables"] = [
-        c for c in state.project["cables"]
-        if c["from_module"] != module_id and c["to_module"] != module_id
+        c for c in state.project["cables"] if c["from_module"] != module_id and c["to_module"] != module_id
+    ]
+    state.project["mod_matrix"] = [
+        r for r in state.project.get("mod_matrix", []) if r["target_module"] != module_id
     ]
     state.record_event(actor, "remove_module", f"Removed module {module_id}")
     await state.broadcast()
@@ -562,6 +594,42 @@ async def api_disconnect_cable(cable_id: str, actor: str = "user") -> dict[str, 
     return state.snapshot()
 
 
+@app.post("/api/modmatrix/add")
+async def api_add_mod_route(req: ModRouteReq) -> dict[str, Any]:
+    mm = state.project.setdefault("mod_matrix", [])
+    for row in mm:
+        if (
+            row["source"] == req.source
+            and row["target_module"] == req.target_module
+            and row["target_param"] == req.target_param
+        ):
+            row["amount"] = max(-1.0, min(1.0, req.amount))
+            state.record_event(req.actor, "mod_route", f"{req.source} -> {req.target_module}.{req.target_param} ({row['amount']:+.2f})")
+            await state.broadcast()
+            return {"mod_matrix": mm}
+    mm.append(
+        {
+            "source": req.source,
+            "target_module": req.target_module,
+            "target_param": req.target_param,
+            "amount": max(-1.0, min(1.0, req.amount)),
+        }
+    )
+    state.record_event(req.actor, "mod_route", f"{req.source} -> {req.target_module}.{req.target_param} ({req.amount:+.2f})")
+    await state.broadcast()
+    return {"mod_matrix": mm}
+
+
+@app.delete("/api/modmatrix/{idx}")
+async def api_remove_mod_route(idx: int, actor: str = "user") -> dict[str, Any]:
+    mm = state.project.setdefault("mod_matrix", [])
+    if 0 <= idx < len(mm):
+        removed = mm.pop(idx)
+        state.record_event(actor, "remove_mod_route", f"Removed {removed['source']} -> {removed['target_module']}.{removed['target_param']}")
+        await state.broadcast()
+    return state.snapshot()
+
+
 @app.post("/api/pages/select/{page_index}")
 async def api_select_page(page_index: int, actor: str = "user") -> dict[str, Any]:
     pages = state.project.get("pages", [])
@@ -603,20 +671,19 @@ async def api_update_page(req: PageUpdateReq) -> dict[str, Any]:
 
 @app.post("/api/agent/command")
 async def api_plain_english_command(req: PlainEnglishReq) -> dict[str, Any]:
-    """Quick built-in plain-English helper (plus full agent control via MCP)."""
     text = req.prompt.lower().strip()
     actions: list[str] = []
-    if "prophet" in text or "guru" in text or "brass" in text:
-        await api_load_bank("guru600-prophet-brass", actor=req.actor)
-        actions.append("Loaded Guru-600 Prophet Poly-Mod Brass pack")
-    elif "shrub" in text or "serum" in text or "bass" in text or "wobble" in text:
-        await api_load_bank("shrub-serum-wavetable-bass", actor=req.actor)
-        actions.append("Loaded Shrub Wavetable Sub-Bass pack")
+    if "dual" in text or "analog" in text or "brass" in text:
+        await api_load_bank("dual-sync-analog-brass", actor=req.actor)
+        actions.append("Loaded Dual-Sync Analog Poly-Mod Brass pack")
+    elif "wavetable" in text or "bass" in text or "wobble" in text:
+        await api_load_bank("wavetable-morph-bass", actor=req.actor)
+        actions.append("Loaded Wavetable Morph Sub-Bass pack")
     elif "starter" in text or "reset" in text or "vcv" in text:
         await api_load_bank("vcv-modular-starter", actor=req.actor)
         actions.append("Loaded VCV Rack 2 Starter Modular pack")
-    if "ladder" in text and not any(m["type"] == "moog_ladder" for m in state.project["modules"]):
-        await api_add_module(AddModuleReq(type="moog_ladder", label="MOOG 24dB", actor=req.actor))
+    if "ladder" in text and not any(m["type"] == "ladder_24db" for m in state.project["modules"]):
+        await api_add_module(AddModuleReq(type="ladder_24db", label="24dB LADDER", actor=req.actor))
         actions.append("Added 24dB Transistor Ladder filter")
     if "braids" in text or "mutable" in text:
         await api_add_module(AddModuleReq(type="mutable_braids", label="BRAIDS", actor=req.actor))
@@ -629,7 +696,7 @@ async def api_plain_english_command(req: PlainEnglishReq) -> dict[str, Any]:
         actions.append("Added SST Drive & Bitcrusher")
     if not actions:
         state.record_event(req.actor, "note", f"Agent prompt logged: {req.prompt}")
-        actions.append("Prompt logged to live Agent Feed (connect Antigravity / Colab MCP for deep DSP & firmware edits)")
+        actions.append("Prompt logged to live Agent Feed (use MCP tools for custom DSP & firmware edits)")
         await state.broadcast()
     return {"actions": actions, "state": state.snapshot()}
 
@@ -648,32 +715,106 @@ async def api_export_rust() -> str:
     return code
 
 
+@app.post("/api/firmware/build")
+async def api_build_firmware(req: BuildFirmwareReq) -> dict[str, Any]:
+    # Always export current rack to generated_fm1_modular.h first
+    (EXPORT_DIR / "generated_fm1_modular.h").write_text(generate_c_header(state.project), encoding="utf-8")
+    script = (
+        ROOT_DIR / "firmware" / "build_fm1_open_modular.py"
+        if req.target == "fm1_open"
+        else ROOT_DIR / "firmware" / "build_fm1_modular_rack.py"
+    )
+    proc = subprocess.run(["python3", str(script)], cwd=str(ROOT_DIR), capture_output=True, text=True, timeout=120)
+    if proc.returncode != 0:
+        raise HTTPException(status_code=500, detail=f"Build failed:\n{proc.stdout}\n{proc.stderr}")
+    res = json.loads(proc.stdout)
+    res["target"] = req.target
+    res["download_url"] = f"/api/firmware/download/{req.target}"
+    state.last_build = res
+    state.record_event(req.actor, "build_firmware", f"Built {Path(res['fwsc']).name} ({res.get('bytes', res.get('fwsc_bytes'))} B)")
+    await state.broadcast()
+    return res
+
+
+@app.get("/api/firmware/download/{target}")
+async def api_download_firmware(target: str) -> FileResponse:
+    path = (
+        ROOT_DIR / "build" / "FM1_MODULAR_OPEN.fwsc"
+        if target == "fm1_open"
+        else ROOT_DIR / "build" / "FM1_MODULAR_RACK.fwsc"
+    )
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Firmware not built yet; click Build .fwsc first.")
+    return FileResponse(path, filename=path.name, media_type="application/octet-stream")
+
+
 @app.post("/api/emulate")
 async def api_emulate(req: EmulateReq) -> dict[str, Any]:
     emu_bin = shutil.which("fm1-emu") or str(Path.home() / ".local/bin/fm1-emu")
     if not Path(emu_bin).exists():
         return {"ok": False, "error": "fm1-emu binary not found; run env-setup.sh"}
-    if not req.firmware_path:
-        # Return emulator version & available test firmwares
+    fw = Path(req.firmware_path) if req.firmware_path else (ROOT_DIR / "build" / "FM1_MODULAR_RACK.fwsc")
+    if not fw.exists():
         proc = subprocess.run([emu_bin, "--version"], capture_output=True, text=True, timeout=5)
         return {
             "ok": True,
             "emulator_version": proc.stdout.strip() or proc.stderr.strip(),
-            "note": "Pass firmware_path (.fwsc/.elf) to run headless audio/screen emulation.",
+            "note": "Build FM1_MODULAR_RACK.fwsc first to run full headless WAV + LCD emulation.",
         }
-    fw = Path(req.firmware_path)
-    if not fw.exists():
-        raise HTTPException(status_code=404, detail=f"Firmware file not found: {fw}")
-    out_wav = EXPORT_DIR / "emu_preview.wav"
-    cmd = [emu_bin, str(fw), "--wav", str(out_wav), "--seconds", str(req.seconds)]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-    return {
+    (EMU_DIR / "work").mkdir(parents=True, exist_ok=True)
+    out_wav = EMU_DIR / "preview.wav"
+    snap_ms = max(120, req.ms - 150)
+    cmd = [
+        emu_bin, "--fwsc", str(fw),
+        "--ms", str(req.ms),
+        "--keys", req.keys,
+        "--wav", str(out_wav),
+        "--snap", str(snap_ms),
+    ]
+    proc = subprocess.run(cmd, cwd=str(EMU_DIR), capture_output=True, text=True, timeout=90)
+    wav_info: dict[str, Any] = {}
+    if out_wav.exists():
+        data, sr = sf.read(str(out_wav))
+        wav_info = {
+            "sample_rate": sr,
+            "frames": int(len(data)),
+            "peak": round(float(np.max(np.abs(data))) if len(data) else 0.0, 4),
+            "rms": round(float(np.sqrt(np.mean(data**2))) if len(data) else 0.0, 4),
+            "wav_url": "/api/emulate/preview.wav",
+        }
+    lcd_bmp = EMU_DIR / "work" / f"lcd_{snap_ms}.bmp"
+    lcd_png = EMU_DIR / "lcd_latest.png"
+    lcd_ok = False
+    if lcd_bmp.exists():
+        Image.open(lcd_bmp).save(lcd_png)
+        lcd_ok = True
+    res = {
         "ok": proc.returncode == 0,
-        "returncode": proc.returncode,
-        "stdout": proc.stdout[-2000:],
-        "stderr": proc.stderr[-2000:],
-        "wav": str(out_wav) if out_wav.exists() else None,
+        "fwsc": str(fw),
+        "wav": wav_info,
+        "lcd_url": f"/api/emulate/lcd.png?t={int(time.time())}" if lcd_ok else None,
+        "log": (proc.stdout + "\n" + proc.stderr)[-1200:],
     }
+    state.last_emulation = res
+    state.record_event(req.actor, "emulate", f"fm1-emu ran {fw.name} ({req.ms}ms, peak={wav_info.get('peak', 0)})")
+    await state.broadcast()
+    return res
+
+
+@app.get("/api/emulate/lcd.png")
+async def api_emu_lcd() -> FileResponse:
+    p = EMU_DIR / "lcd_latest.png"
+    if not p.exists():
+        raise HTTPException(status_code=404, detail="No emulator LCD snapshot yet")
+    return FileResponse(p, media_type="image/png")
+
+
+@app.get("/api/emulate/preview.wav")
+async def api_emu_wav() -> FileResponse:
+    p = EMU_DIR / "preview.wav"
+    if not p.exists():
+        raise HTTPException(status_code=404, detail="No emulator WAV yet")
+    return FileResponse(p, media_type="audio/wav")
 
 
 @app.websocket("/ws")

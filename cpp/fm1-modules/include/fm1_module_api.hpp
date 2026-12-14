@@ -21,14 +21,14 @@ public:
     virtual void process(const ProcessArgs& args) = 0;
 };
 
-/// Prophet-600 / Guru-600 inspired Dual-Oscillator + Poly-Mod + 24dB Ladder Module.
-class ProphetDualOscModule final : public Module {
+/// Dual-Oscillator Analog Sync + Cross-Modulation Module.
+class DualSyncOscModule final : public Module {
 public:
     float vOct = 0.0f;
     float polyMod = 0.0f;
     float outAudio = 0.0f;
 
-    const char* slug() const override { return "Prophet600DualOsc"; }
+    const char* slug() const override { return "DualSyncOsc"; }
     void reset() override;
     void setParam(int index, float value) override;
     float getParam(int index) const override;
@@ -43,7 +43,7 @@ private:
     float pw_ = 0.5f;
 };
 
-/// Stereo Ping-Pong Delay + Chorus FX Module (fixed-size buffer, zero heap allocation).
+/// Stereo Ping-Pong Tape Delay FX Module (fixed-size buffer, zero heap allocation).
 class StereoTapeDelayModule final : public Module {
 public:
     static constexpr int kMaxSamples = 16384;
@@ -62,7 +62,7 @@ private:
     float bufL_[kMaxSamples]{};
     float bufR_[kMaxSamples]{};
     int writeIdx_ = 0;
-    float timeSamples_ = 6615.0f; // ~150 ms at 44.1 kHz
+    float timeSamples_ = 6615.0f;
     float feedback_ = 0.42f;
     float mix_ = 0.3f;
     float lpStateL_ = 0.0f;

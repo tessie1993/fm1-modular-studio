@@ -1,22 +1,18 @@
 # FM-1 Modular Studio — Antigravity Project Rules
 
-This repository is the **M-VAVE FM-1 Modular Firmware & Visual Editor Suite** (`tessie1993/fm1-modular-studio`).
+This repository is the **M-VAVE FM-1 Modular Firmware & Visual Editor Suite** (`tessie1993/fm1-modular-studio`), 100% open-source with clean original naming.
 
-## Hardware Target
-- **Device**: M-VAVE FM-1 Pocket Synthesizer (also SMK-37 compatible where board layers match)
-- **SoC / CPU**: JieLi AC791N, dual-core 32-bit `pi32v2` (`-target pi32v2`)
-- **Display**: 240×240 TFT LCD
-- **Controls**: 25-key mini keyboard, 4 rotary encoders (`K1`–`K4`), hardware buttons (`HOME`, `PLAY`, `REC`, `SEQ`, `ENV`, `MOD`, `FX`, `SAVE`), USB-C (MIDI + Audio + OTA), TRS MIDI, BLE/Wi-Fi
-- **Toolchain**: JieLi Linux toolchain at `$JIELI_TOOLCHAIN` (`~/.jieli/toolchain`), AC791N SDK at `$AC79_SDK` (`~/fw-AC79_AIoT_SDK`), Linux emulator `fm1-emu` at `~/.local/bin/fm1-emu`
-
-## Architecture & Upstream Libraries (`vendor/`)
-- **Firmware Templates (`vendor/fm1/`)**: `fm1_open` (official M-VAVE V14 template), `guru-600` (Prophet-600 Rust/C synth), `fm1-dock` (modular flash-slot architecture), `Felucca`, `felucca-bsp`, `Felucca-Engines`, `dinghy`, `fm1-base`, `fm1-emu`, `MvaveFM1-Designer`, `fm1-workbench`, `awesome-fm-1`, `fm1-custom-fw`, `FM-1-RE`
-- **VCV Rack 2 & Modules (`vendor/vcv/`)**: `Rack`, `Rack-SDK` (`$RACK_DIR`), `Fundamental`, `AudibleInstruments`, `Befaco`, `BogaudioModules`, `ESeries`, `pichenettes-eurorack`, `surge-rack`
-- **Rust & C++ DSP Libraries (`vendor/dsp/`)**: `DaisySP`, `sst-filters`, `sst-effects`, `sst-waveshapers`, `signalsmith-dsp`, `airwindows`, `fundsp`, `nih-plug`
+## Hardware Target & Specs
+- See [`docs/FM1_HARDWARE_SPECS_AND_MAPPING.md`](docs/FM1_HARDWARE_SPECS_AND_MAPPING.md) and [`docs/FM1_COMMUNITY_FEATURES_MATRIX.md`](docs/FM1_COMMUNITY_FEATURES_MATRIX.md).
+- **SoC**: JieLi AC791N (WL82), dual-core 32-bit `pi32v2` (`-target pi32v2 -mcpu=r3`), 1 MiB SRAM, 1 MiB SPI NOR Flash (`P25Q80` / `UC25HQ80`).
+- **I/O**: 240×240 RGB565 ST7789 SPI1 TFT LCD, 27 keys (`F3..G5`), 14 buttons (`BTN_*`), 7 rotary encoders (`ENC_SELECT`, `ENC_ALGORITHM`, `ENC_KNOB1..4`, `ENC_PRESETS`), USB-C (MIDI + Audio + SysEx OTA), TRS MIDI IN, BLE/Wi-Fi.
+- **Firmware Build Targets**:
+  - `python3 firmware/build_fm1_modular_rack.py` → `build/FM1_MODULAR_RACK.fwsc` (4-voice VCV-style modular rack compiled from Web Editor `generated_fm1_modular.h`, >500 KiB free flash, fast boot in `fm1-emu`).
+  - `python3 firmware/build_fm1_open_modular.py` → `build/FM1_MODULAR_OPEN.fwsc` (official `m-vave/fm1_open` V14 SDK compiled natively on Linux).
 
 ## Live Editor & Agent Integration
-- The graphical web editor runs via `python3 studio/server.py` on port `${FM1_STUDIO_PORT:-8765}`.
-- Use the `fm1-modular-studio` MCP server (`mcp/fm1_studio_mcp.py`) to inspect and control the live rack, patch cables, FM-1 hardware pages, button/knob mappings, and `.fm1pack.json` banks in real time alongside the user.
-- Keep embedded DSP code (`crates/fm1-dsp-core`, `cpp/fm1-modules`) allocation-free in the audio callback (`no_std`-friendly in Rust, fixed buffers in C/C++).
-- Always run `cargo test`, `ctest --test-dir cpp/fm1-modules/build`, and `fm1-emu` checks after DSP or firmware edits.
+- The graphical web editor runs via `bash scripts/start-studio.sh` on port `${FM1_STUDIO_PORT:-8765}`.
+- Use the `fm1-modular-studio` MCP server (`mcp/fm1_studio_mcp.py`) to inspect and control the live modular rack, patch cables, drag-and-drop mod matrix, FM-1 hardware pages, button/knob mappings, `.fm1pack.json` banks, `.fwsc` builds, and `fm1-emu` runs.
+- Keep embedded DSP code allocation-free (`crates/fm1-dsp-core`, `cpp/fm1-modules`, `firmware/rack_src/fm1_modular_rack.c`; integer-only Q15 fixed-point for `pi32v2` bare-metal).
+- Do not include references to proprietary software brands or closed-source synth names in project code, UI, or docs.
 - Never commit secrets or `.env` files.

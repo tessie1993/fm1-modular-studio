@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>FM-1 Modular Studio — VCV Rack × Shrub × M-VAVE FM-1</title>
+<title>FM-1 Modular Studio — Open VCV-Style Firmware Workbench</title>
 <style>
   :root {
     --bg: #0b0e14;
@@ -29,10 +29,10 @@
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.4px; }
   .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #1e293b; color: var(--accent); border: 1px solid #2b3c57; }
   .badge.ok { color: var(--ok); border-color: #164e3f; background: #0c261f; }
-  .tabs { display: flex; gap: 6px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
   .tab {
     background: transparent; color: var(--muted); border: 1px solid transparent;
-    padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px;
+    padding: 6px 11px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 12px;
   }
   .tab.active { background: var(--panel2); color: var(--text); border-color: var(--border); }
   .workspace { flex: 1; display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
@@ -52,18 +52,36 @@
   .view { flex: 1; overflow: auto; padding: 14px; display: none; }
   .view.active { display: block; }
 
+  /* Draggable Modulation Pills Bar */
+  .mod-bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    padding: 7px 14px; background: #0e1420; border-bottom: 1px solid var(--border);
+  }
+  .mod-pill {
+    font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+    background: #1d1633; border: 1px solid #6d28d9; color: #ddd6fe;
+    cursor: grab; user-select: none; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .mod-pill:active { cursor: grabbing; }
+  .mod-pill::before { content: "◆"; color: #c084fc; font-size: 9px; }
+
   /* Modular Rack */
-  .rack-wrap { position: relative; min-height: 430px; background: repeating-linear-gradient(90deg, #0d111a 0 24px, #101520 24px 25px); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .rack-wrap { position: relative; min-height: 390px; background: repeating-linear-gradient(90deg, #0d111a 0 24px, #101520 24px 25px); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
   .rack-rails { display: flex; flex-wrap: wrap; gap: 12px; position: relative; z-index: 2; }
   .module {
-    width: 215px; background: linear-gradient(180deg, #1a2234, #121723);
+    width: 222px; background: linear-gradient(180deg, #1a2234, #121723);
     border: 1px solid var(--border); border-top: 4px solid var(--accent);
     border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px;
     box-shadow: 0 8px 20px rgba(0,0,0,0.35);
   }
   .mod-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; }
   .mod-sub { font-size: 10px; color: var(--muted); }
-  .param-row { display: grid; grid-template-columns: 72px 1fr 44px; align-items: center; gap: 6px; font-size: 11px; }
+  .param-row {
+    display: grid; grid-template-columns: 74px 1fr 44px; align-items: center; gap: 6px; font-size: 11px;
+    padding: 2px 4px; border-radius: 4px; border: 1px solid transparent;
+  }
+  .param-row.drop-over { border-color: #c084fc; background: rgba(168, 85, 247, 0.16); }
+  .param-row.has-mod { border-left: 3px solid #a855f7; }
   .param-row input[type=range] { padding: 0; width: 100%; accent-color: var(--accent); }
   .jacks { display: flex; justify-content: space-between; gap: 6px; border-top: 1px solid #242e42; padding-top: 8px; margin-top: auto; }
   .jack-col { display: flex; flex-direction: column; gap: 4px; }
@@ -111,10 +129,16 @@
   .key.black { background: #1e293b; color: #94a3b8; }
   .key.active { background: var(--accent); color: #041016; }
 
-  /* Pages & Banks & Code */
-  .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+  .slots-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 10px; }
+  .slot {
+    font-size: 10px; padding: 6px 4px; text-align: center; border-radius: 5px;
+    background: #141c2c; border: 1px solid var(--border); cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .slot.filled { border-color: var(--accent); background: #122638; color: #e0f2fe; }
   .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
-  pre { background: #080b10; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 11px; overflow: auto; max-height: 360px; color: #a5f3fc; }
+  pre { background: #080b10; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 11px; overflow: auto; max-height: 300px; color: #a5f3fc; }
   .feed { font-size: 11px; max-height: 150px; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
   .feed-item { background: #141b29; padding: 5px 8px; border-radius: 5px; border-left: 3px solid var(--accent); }
   .feed-item.agent { border-left-color: #a855f7; }
@@ -125,36 +149,60 @@
   <div class="brand">
     <span style="font-size:18px;">🎛️</span>
     <span>FM-1 MODULAR STUDIO</span>
-    <span class="badge">VCV RACK × SHRUB × FM-1</span>
+    <span class="badge">VCV RACK × FM-1 OPEN</span>
     <span id="wsBadge" class="badge">Connecting…</span>
   </div>
   <div class="tabs">
     <button class="tab active" onclick="switchTab('rack', this)">Modular Rack</button>
+    <button class="tab" onclick="switchTab('matrix', this)">Mod Matrix &amp; Flow</button>
     <button class="tab" onclick="switchTab('pages', this)">FM-1 Pages &amp; Mapping</button>
-    <button class="tab" onclick="switchTab('banks', this)">Banks &amp; Packs</button>
-    <button class="tab" onclick="switchTab('code', this)">Code, Emulator &amp; MIDI</button>
+    <button class="tab" onclick="switchTab('banks', this)">128-Slot Librarian</button>
+    <button class="tab" onclick="switchTab('code', this)">Build .fwsc &amp; fm1-emu</button>
   </div>
 </header>
 
 <div class="workspace">
   <div class="main">
     <!-- TAB 1: MODULAR RACK -->
-    <div id="view-rack" class="view active">
+    <div id="view-rack" class="view active" style="padding-top:0;">
       <div class="toolbar">
         <span style="font-size:12px;color:var(--muted);font-weight:600;">Add Module:</span>
         <select id="addModSelect"></select>
         <button class="primary" onclick="addSelectedModule()">+ Add to Rack</button>
         <button onclick="initAudio(); playTestChord()">▶ Audition Chord</button>
-        <button onclick="stopAudio()">■ Stop Audio</button>
-        <span id="patchHint" style="font-size:11px;color:var(--muted);margin-left:auto;">Click an OUT jack, then an IN jack to patch a cable.</span>
+        <button onclick="stopAudio()">■ Stop</button>
+        <span id="patchHint" style="font-size:11px;color:var(--muted);margin-left:auto;">Click OUT → IN to cable, or drag ◆ mod pills onto any parameter.</span>
       </div>
+      <div id="modBar" class="mod-bar"></div>
       <div class="rack-wrap" style="margin-top:10px;">
         <div id="rackRails" class="rack-rails"></div>
         <div id="cablesBar" class="cables-bar"></div>
       </div>
     </div>
 
-    <!-- TAB 2: FM-1 PAGES & HARDWARE MAPPING -->
+    <!-- TAB 2: MOD MATRIX & SIGNAL FLOW -->
+    <div id="view-matrix" class="view">
+      <div class="toolbar">
+        <span style="font-size:12px;color:var(--muted);font-weight:600;">Quick Route:</span>
+        <select id="mmSrc"></select>
+        <select id="mmMod"></select>
+        <input id="mmParam" placeholder="param (e.g. cutoff)" style="width:130px;" />
+        <input id="mmAmt" type="number" step="0.05" min="-1" max="1" value="0.45" style="width:76px;" />
+        <button class="primary" onclick="addModRouteFromForm()">+ Add Route</button>
+      </div>
+      <div class="grid2" style="margin-top:12px;">
+        <div class="card">
+          <h4 style="margin:0 0 10px;">Active Modulation Matrix</h4>
+          <div id="modMatrixList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+        <div class="card">
+          <h4 style="margin:0 0 10px;">Signal Flow &amp; Filter / Envelope Curve</h4>
+          <canvas id="flowCanvas" width="380" height="220" style="width:100%;background:#080b10;border:1px solid var(--border);border-radius:6px;"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: FM-1 PAGES & HARDWARE MAPPING -->
     <div id="view-pages" class="view">
       <div class="toolbar">
         <span style="font-size:12px;color:var(--muted);font-weight:600;">FM-1 Hardware Pages:</span>
@@ -164,44 +212,68 @@
       <div id="pageEditor" class="grid2" style="margin-top:12px;"></div>
     </div>
 
-    <!-- TAB 3: BANKS & PACKS (SERUM / SHRUB STYLE) -->
+    <!-- TAB 4: 128-SLOT BANK LIBRARIAN & PACKS -->
     <div id="view-banks" class="view">
       <div class="toolbar">
-        <input id="saveBankId" placeholder="pack-id (e.g. acid-rack)" style="width:160px;" />
-        <input id="saveBankName" placeholder="Pack Display Name" style="width:200px;" />
+        <input id="saveBankId" placeholder="pack-id (e.g. acid-rack)" style="width:150px;" />
+        <input id="saveBankName" placeholder="Pack Display Name" style="width:190px;" />
         <input id="saveBankDesc" placeholder="Short description" style="flex:1;" />
-        <button class="primary" onclick="saveCurrentBank()">💾 Save Current Pack</button>
+        <button class="primary" onclick="saveCurrentBank()">💾 Save Pack</button>
+        <button onclick="connectWebMidi()">🎹 Connect WebMIDI FM-1</button>
       </div>
       <div id="banksGrid" class="grid2" style="margin-top:12px;"></div>
+      <div class="card" style="margin-top:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h4 style="margin:0;">FM-1 128-Slot Flash Bank Grid (Slots 001–032 preview)</h4>
+          <span class="badge">WebMIDI SysEx Ready</span>
+        </div>
+        <div id="slotGrid" class="slots-grid"></div>
+      </div>
     </div>
 
-    <!-- TAB 4: CODEGEN, EMULATOR & MIDI -->
+    <!-- TAB 5: BUILD .FWSC FIRMWARE, CODEGEN & FM1-EMU -->
     <div id="view-code" class="view">
       <div class="toolbar">
-        <button class="primary" onclick="refreshCode()">↻ Generate Rust &amp; C/C++ Firmware Code</button>
-        <button onclick="runEmulatorCheck()">🧪 Test fm1-emu Linux Emulator</button>
-        <button onclick="connectWebMidi()">🎹 Connect WebMIDI FM-1</button>
+        <button class="primary" onclick="buildFirmware('modular_rack')">⚙️ Build FM1_MODULAR_RACK.fwsc</button>
+        <button onclick="buildFirmware('fm1_open')">⚙️ Build FM1_MODULAR_OPEN.fwsc</button>
+        <button class="primary" onclick="runEmulatorTest()">🧪 Run fm1-emu (WAV + 240×240 LCD)</button>
+        <button onclick="refreshCode()">↻ Refresh C/Rust</button>
+        <a id="dlFwsc" href="/api/firmware/download/modular_rack" style="display:none;"><button class="primary">⬇ Download .fwsc</button></a>
         <span id="midiStatus" class="badge">MIDI: Idle</span>
       </div>
       <div id="toolchainBadges" style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;"></div>
+
+      <div class="grid2" style="margin-bottom:12px;">
+        <div class="card">
+          <h4 style="margin:0 0 8px;">Real <code>fm1-emu</code> 240×240 Hardware Screen &amp; Audio</h4>
+          <div style="display:flex;gap:12px;align-items:flex-start;">
+            <img id="emuLcdImg" width="160" height="160" style="border:1px solid var(--border);border-radius:6px;background:#05070c;image-rendering:pixelated;display:none;" />
+            <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
+              <audio id="emuAudio" controls style="width:100%;display:none;"></audio>
+              <pre id="emuOut" style="margin:0;max-height:140px;">Click "Build FM1_MODULAR_RACK.fwsc" then "Run fm1-emu"…</pre>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h4 style="margin:0 0 8px;">Firmware Build Report (<code>pi32v2</code>)</h4>
+          <pre id="buildOut" style="margin:0;max-height:170px;">Ready to compile your live modular rack into a flashable .fwsc package…</pre>
+        </div>
+      </div>
+
       <div class="grid2">
         <div class="card">
-          <h4 style="margin:0 0 8px;">Generated C/C++ Firmware Header (<code>generated_fm1_modular.h</code>)</h4>
-          <pre id="codeC">Click "Generate Rust &amp; C/C++ Firmware Code"…</pre>
+          <h4 style="margin:0 0 8px;">Generated C Header (<code>generated_fm1_modular.h</code>)</h4>
+          <pre id="codeC">Loading…</pre>
         </div>
         <div class="card">
           <h4 style="margin:0 0 8px;">Generated Rust DSP Patch (<code>generated_patch.rs</code>)</h4>
-          <pre id="codeRust">Click "Generate Rust &amp; C/C++ Firmware Code"…</pre>
+          <pre id="codeRust">Loading…</pre>
         </div>
-      </div>
-      <div class="card" style="margin-top:12px;">
-        <h4 style="margin:0 0 8px;">Emulator Output (<code>fm1-emu</code>)</h4>
-        <pre id="emuOut">Click "Test fm1-emu Linux Emulator" to verify headless emulation…</pre>
       </div>
     </div>
   </div>
 
-  <!-- RIGHT PANEL: FM-1 240x240 SCREEN + HARDWARE + AGENT CONSOLE -->
+  <!-- RIGHT PANEL: FM-1 240x240 LIVE PREVIEW + HARDWARE + AGENT CONSOLE -->
   <aside>
     <div class="fm1-chassis">
       <div style="display:flex;justify-content:space-between;width:100%;align-items:center;">
@@ -223,7 +295,7 @@
         <span class="badge ok">MCP Live</span>
       </div>
       <div style="display:flex;gap:6px;">
-        <input id="plainPrompt" placeholder="e.g. load guru-600 brass and add delay" style="flex:1;" onkeydown="if(event.key==='Enter')sendPrompt()" />
+        <input id="plainPrompt" placeholder="e.g. load analog brass and add delay" style="flex:1;" onkeydown="if(event.key==='Enter')sendPrompt()" />
         <button class="primary" onclick="sendPrompt()">Run</button>
       </div>
       <div id="eventFeed" class="feed"></div>
@@ -251,6 +323,7 @@ function switchTab(id, btn) {
   document.getElementById('view-' + id).classList.add('active');
   btn.classList.add('active');
   if (id === 'code') refreshCode();
+  if (id === 'matrix') drawFlowCanvas();
 }
 
 function initAudio() {
@@ -273,10 +346,10 @@ function playNote(midi, duration = 0.7) {
   const now = AUDIO_CTX.currentTime;
   const freq = 440 * Math.pow(2, (midi - 69) / 12);
   const mods = STATE ? STATE.project.modules : [];
-  const svf = mods.find(m => m.type === 'zdf_svf' || m.type === 'moog_ladder');
+  const svf = mods.find(m => m.type === 'zdf_svf' || m.type === 'ladder_24db');
   const adsr = mods.find(m => m.type === 'adsr_env');
   const dly = mods.find(m => m.type === 'tape_delay');
-  const vco = mods.find(m => m.type === 'vco_polyblep' || m.type === 'prophet600_dual' || m.type === 'shrub_wavetable');
+  const vco = mods.find(m => m.type === 'vco_polyblep' || m.type === 'dual_sync_osc' || m.type === 'wt_morph');
 
   const osc1 = AUDIO_CTX.createOscillator();
   const osc2 = AUDIO_CTX.createOscillator();
@@ -302,23 +375,16 @@ function playNote(midi, duration = 0.7) {
   gain.gain.linearRampToValueAtTime(0.22 * sus, now + atk + (adsr?.params?.decay ?? 0.25));
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration + rel);
 
-  osc1.connect(filter);
-  osc2.connect(filter);
-  filter.connect(gain);
-  gain.connect(ANALYSER);
+  osc1.connect(filter); osc2.connect(filter);
+  filter.connect(gain); gain.connect(ANALYSER);
 
   if (dly) {
     const delayNode = AUDIO_CTX.createDelay(1.5);
     delayNode.delayTime.value = Math.min(1.2, (dly.params.time_ms ?? 280) / 1000);
-    const fb = AUDIO_CTX.createGain();
-    fb.gain.value = Math.min(0.8, dly.params.feedback ?? 0.4);
-    const wet = AUDIO_CTX.createGain();
-    wet.gain.value = dly.params.mix ?? 0.28;
-    gain.connect(delayNode);
-    delayNode.connect(fb);
-    fb.connect(delayNode);
-    delayNode.connect(wet);
-    wet.connect(ANALYSER);
+    const fb = AUDIO_CTX.createGain(); fb.gain.value = Math.min(0.8, dly.params.feedback ?? 0.4);
+    const wet = AUDIO_CTX.createGain(); wet.gain.value = dly.params.mix ?? 0.28;
+    gain.connect(delayNode); delayNode.connect(fb); fb.connect(delayNode);
+    delayNode.connect(wet); wet.connect(ANALYSER);
   }
 
   osc1.start(now); osc2.start(now);
@@ -337,6 +403,7 @@ async function api(path, method = 'GET', body = null) {
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const ct = res.headers.get('content-type') || '';
+  if (!res.ok) throw new Error(await res.text());
   return ct.includes('application/json') ? res.json() : res.text();
 }
 
@@ -362,7 +429,6 @@ function renderAll() {
   if (!STATE) return;
   document.getElementById('activePackBadge').textContent = STATE.project.name.slice(0, 18);
 
-  // Module dropdown
   const sel = document.getElementById('addModSelect');
   if (!sel.options.length) {
     Object.entries(STATE.catalog).forEach(([k, v]) => {
@@ -371,6 +437,15 @@ function renderAll() {
       sel.appendChild(o);
     });
   }
+
+  // Draggable Mod Source Pills
+  const mb = document.getElementById('modBar');
+  const mm = STATE.project.mod_matrix || [];
+  mb.innerHTML = '<span style="font-size:11px;color:var(--muted);font-weight:700;">Drag Mod Source → Param:</span>' +
+    (STATE.mod_sources || []).map(src => {
+      const cnt = mm.filter(r => r.source === src).length;
+      return `<span class="mod-pill" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${src}')">${src}${cnt ? ` (${cnt})` : ''}</span>`;
+    }).join('');
 
   // Rack modules
   const rails = document.getElementById('rackRails');
@@ -384,9 +459,13 @@ function renderAll() {
     Object.entries(mod.params || {}).forEach(([pk, pv]) => {
       const [mn, mx] = (spec.param_ranges && spec.param_ranges[pk]) || [0, 1];
       const step = (mx - mn) > 10 ? 1 : 0.01;
+      const modCount = mm.filter(r => r.target_module === mod.id && r.target_param === pk).length;
       paramsHtml += `
-        <div class="param-row">
-          <span style="color:var(--muted);text-transform:uppercase;">${pk}</span>
+        <div class="param-row ${modCount ? 'has-mod' : ''}"
+          ondragover="event.preventDefault(); this.classList.add('drop-over')"
+          ondragleave="this.classList.remove('drop-over')"
+          ondrop="onDropMod(event, '${mod.id}', '${pk}', this)">
+          <span style="color:var(--muted);text-transform:uppercase;">${pk}${modCount ? ' ◆' : ''}</span>
           <input type="range" min="${mn}" max="${mx}" step="${step}" value="${pv}"
             onchange="setParam('${mod.id}','${pk}',parseFloat(this.value))" />
           <span style="text-align:right;">${Number(pv).toFixed(step >= 1 ? 0 : 2)}</span>
@@ -412,17 +491,19 @@ function renderAll() {
   });
 
   // Cables
-  const cbar = document.getElementById('cablesBar');
-  cbar.innerHTML = (STATE.project.cables || []).map(c => `
+  document.getElementById('cablesBar').innerHTML = (STATE.project.cables || []).map(c => `
     <span class="cable-pill">
       <span class="dot" style="background:${c.color || '#38bdf8'}"></span>
       ${c.from_module}.${c.from_port} → ${c.to_module}.${c.to_port}
       <button style="padding:0 5px;font-size:10px;" onclick="disconnectCable('${c.id}')">×</button>
     </span>`).join('');
 
+  // Mod Matrix view
+  renderModMatrix();
+  drawFlowCanvas();
+
   // Pages
-  const pBtns = document.getElementById('pageBtns');
-  pBtns.innerHTML = (STATE.project.pages || []).map((p, idx) =>
+  document.getElementById('pageBtns').innerHTML = (STATE.project.pages || []).map((p, idx) =>
     `<button class="${idx === STATE.active_page_index ? 'primary' : ''}" onclick="selectPage(${idx})">${idx+1}. ${p.name}</button>`
   ).join('');
   renderPageEditor();
@@ -430,6 +511,66 @@ function renderAll() {
   renderBanks();
   renderEvents();
   renderToolchain();
+}
+
+function renderModMatrix() {
+  const srcSel = document.getElementById('mmSrc');
+  if (!srcSel.options.length) {
+    (STATE.mod_sources || []).forEach(s => { const o = document.createElement('option'); o.value = s; o.textContent = s; srcSel.appendChild(o); });
+  }
+  const modSel = document.getElementById('mmMod');
+  modSel.innerHTML = STATE.project.modules.map(m => `<option value="${m.id}">${m.label} (${m.id})</option>`).join('');
+
+  const list = document.getElementById('modMatrixList');
+  const mm = STATE.project.mod_matrix || [];
+  list.innerHTML = mm.map((r, i) => `
+    <div style="display:grid;grid-template-columns:72px 1fr 70px 30px;gap:8px;align-items:center;background:#101725;padding:6px 8px;border-radius:6px;border:1px solid var(--border);font-size:12px;">
+      <span class="badge">${r.source}</span>
+      <span>${r.target_module}.<strong>${r.target_param}</strong></span>
+      <span style="color:#c084fc;font-weight:700;">${r.amount >= 0 ? '+' : ''}${Math.round(r.amount * 100)}%</span>
+      <button class="danger" style="padding:2px 6px;" onclick="removeModRoute(${i})">×</button>
+    </div>`).join('') || '<div style="font-size:12px;color:var(--muted);">Drag any ◆ mod pill onto a parameter slider, or use Quick Route above.</div>';
+}
+
+function drawFlowCanvas() {
+  const c = document.getElementById('flowCanvas');
+  if (!c || !STATE) return;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#080b10';
+  ctx.fillRect(0, 0, c.width, c.height);
+  const mods = STATE.project.modules || [];
+  const step = Math.max(58, Math.floor((c.width - 24) / Math.max(1, mods.length)));
+  mods.forEach((m, i) => {
+    const x = 12 + i * step;
+    ctx.fillStyle = '#151e30';
+    ctx.strokeStyle = m.color || '#06b6d4';
+    ctx.lineWidth = 2;
+    ctx.fillRect(x, 26, Math.min(54, step - 8), 54);
+    ctx.strokeRect(x, 26, Math.min(54, step - 8), 54);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 9px monospace';
+    ctx.fillText(m.label.slice(0, 7), x + 4, 48);
+    ctx.fillStyle = '#8b9bb4';
+    ctx.font = '8px monospace';
+    ctx.fillText(m.type.slice(0, 7), x + 4, 66);
+    if (i < mods.length - 1) {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.beginPath(); ctx.moveTo(x + Math.min(54, step - 8), 53); ctx.lineTo(x + step, 53); ctx.stroke();
+    }
+  });
+  // Draw ADSR envelope visualization at bottom
+  const adsr = mods.find(m => m.type === 'adsr_env')?.params || { attack: 0.05, decay: 0.3, sustain: 0.6, release: 0.4 };
+  ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(16, 198);
+  const ax = 16 + Math.min(80, adsr.attack * 90);
+  const dx = ax + Math.min(90, adsr.decay * 70);
+  const sy = 198 - adsr.sustain * 78;
+  const rx = Math.min(c.width - 16, dx + 70 + adsr.release * 40);
+  ctx.lineTo(ax, 118); ctx.lineTo(dx, sy); ctx.lineTo(dx + 60, sy); ctx.lineTo(rx, 198);
+  ctx.stroke();
+  ctx.fillStyle = '#64748b'; ctx.font = '10px monospace';
+  ctx.fillText('LIVE MODULAR SIGNAL FLOW + ADSR ENVELOPE', 16, 110);
 }
 
 function renderPageEditor() {
@@ -488,7 +629,8 @@ function renderHwKnobs() {
 
 function renderBanks() {
   const g = document.getElementById('banksGrid');
-  g.innerHTML = (STATE.banks || []).map(b => `
+  const banks = STATE.banks || [];
+  g.innerHTML = banks.map(b => `
     <div class="card" style="border-color:${b.id === STATE.active_bank_id ? 'var(--accent)' : 'var(--border)'}">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <strong>${b.name}</strong>
@@ -498,6 +640,17 @@ function renderBanks() {
       <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">${b.module_count} modules • ${b.page_count} FM-1 pages</div>
       <button class="primary" onclick="loadBank('${b.id}')">Load Bank Pack</button>
     </div>`).join('');
+
+  const sg = document.getElementById('slotGrid');
+  let html = '';
+  for (let i = 0; i < 32; i++) {
+    const b = banks[i];
+    const num = String(i + 1).padStart(3, '0');
+    html += b
+      ? `<div class="slot filled" title="${b.name}" onclick="loadBank('${b.id}')">${num} ${b.name.slice(0, 9)}</div>`
+      : `<div class="slot" style="color:#475569;">${num} INIT</div>`;
+  }
+  sg.innerHTML = html;
 }
 
 function renderEvents() {
@@ -516,6 +669,7 @@ function renderToolchain() {
     ['JieLi pi32v2 clang', tc.jieli_toolchain_ready],
     ['AC791N SDK', tc.ac79_sdk_ready],
     ['VCV Rack 2 SDK', tc.vcv_rack_sdk_ready],
+    ['VCV Rack 2 Free', tc.vcv_rack_free_ready],
     ['Colab CLI', tc.colab_cli_ready],
     ['Antigravity CLI (agy)', tc.agy_cli_ready],
     ['GitKraken CLI (gk)', tc.gitkraken_cli_ready],
@@ -524,10 +678,23 @@ function renderToolchain() {
     `<span class="badge ${ok ? 'ok' : ''}">${ok ? '✓' : '○'} ${k}</span>`).join('');
 }
 
-// Actions
+async function onDropMod(ev, modId, param, rowEl) {
+  ev.preventDefault();
+  rowEl.classList.remove('drop-over');
+  const source = ev.dataTransfer.getData('text/plain');
+  if (!source) return;
+  await api('/api/modmatrix/add', 'POST', { source, target_module: modId, target_param: param, amount: 0.45, actor: 'user' });
+}
+async function addModRouteFromForm() {
+  const source = document.getElementById('mmSrc').value;
+  const target_module = document.getElementById('mmMod').value;
+  const target_param = document.getElementById('mmParam').value.trim() || 'cutoff';
+  const amount = parseFloat(document.getElementById('mmAmt').value) || 0.45;
+  await api('/api/modmatrix/add', 'POST', { source, target_module, target_param, amount, actor: 'user' });
+}
+async function removeModRoute(idx) { await api(`/api/modmatrix/${idx}?actor=user`, 'DELETE'); }
 async function addSelectedModule() {
-  const type = document.getElementById('addModSelect').value;
-  await api('/api/modules/add', 'POST', { type, actor: 'user' });
+  await api('/api/modules/add', 'POST', { type: document.getElementById('addModSelect').value, actor: 'user' });
 }
 async function removeModule(id) { await api(`/api/modules/${id}?actor=user`, 'DELETE'); }
 async function setParam(module_id, param, value) {
@@ -553,8 +720,7 @@ async function disconnectCable(id) { await api(`/api/cables/${id}?actor=user`, '
 async function selectPage(idx) { await api(`/api/pages/select/${idx}?actor=user`, 'POST'); }
 async function stepPage(delta) {
   if (!STATE || !STATE.project.pages.length) return;
-  const n = (STATE.active_page_index + delta + STATE.project.pages.length) % STATE.project.pages.length;
-  await selectPage(n);
+  await selectPage((STATE.active_page_index + delta + STATE.project.pages.length) % STATE.project.pages.length);
 }
 async function addNewPage() {
   const idx = STATE.project.pages.length;
@@ -570,9 +736,7 @@ async function saveCurrentPage() {
     };
   });
   const buttons = {};
-  ['ENV','MOD','FX','PLAY','REC','SAVE'].forEach(b => {
-    buttons[b] = document.getElementById(`pg_btn_${b}`).value;
-  });
+  ['ENV','MOD','FX','PLAY','REC','SAVE'].forEach(b => { buttons[b] = document.getElementById(`pg_btn_${b}`).value; });
   await api('/api/pages/update', 'POST', {
     page_index: STATE.active_page_index,
     name: document.getElementById('pg_name').value,
@@ -598,13 +762,41 @@ async function refreshCode() {
   document.getElementById('codeC').textContent = await api('/api/export/c');
   document.getElementById('codeRust').textContent = await api('/api/export/rust');
 }
-async function runEmulatorCheck() {
-  const res = await api('/api/emulate', 'POST', { seconds: 1.0 });
-  document.getElementById('emuOut').textContent = JSON.stringify(res, null, 2);
+async function buildFirmware(target) {
+  const out = document.getElementById('buildOut');
+  out.textContent = `Compiling ${target} for JieLi pi32v2…`;
+  try {
+    const res = await api('/api/firmware/build', 'POST', { target, actor: 'user' });
+    out.textContent = JSON.stringify(res, null, 2);
+    const dl = document.getElementById('dlFwsc');
+    dl.href = res.download_url;
+    dl.style.display = 'inline-block';
+    refreshCode();
+  } catch (e) {
+    out.textContent = 'Build error: ' + e.message;
+  }
+}
+async function runEmulatorTest() {
+  const out = document.getElementById('emuOut');
+  out.textContent = 'Running fm1-emu (600 ms AC791N hardware emulation + MIDI chord + 240x240 LCD capture)…';
+  try {
+    const res = await api('/api/emulate', 'POST', { ms: 600, actor: 'user' });
+    out.textContent = JSON.stringify({ ok: res.ok, fwsc: res.fwsc, wav: res.wav }, null, 2);
+    if (res.lcd_url) {
+      const img = document.getElementById('emuLcdImg');
+      img.src = res.lcd_url; img.style.display = 'block';
+    }
+    if (res.wav && res.wav.wav_url) {
+      const au = document.getElementById('emuAudio');
+      au.src = res.wav.wav_url + '?t=' + Date.now(); au.style.display = 'block';
+    }
+  } catch (e) {
+    out.textContent = 'Emulation error: ' + e.message;
+  }
 }
 async function connectWebMidi() {
   const badge = document.getElementById('midiStatus');
-  if (!navigator.requestMIDIAccess) { badge.textContent = 'WebMIDI not supported in this browser'; return; }
+  if (!navigator.requestMIDIAccess) { badge.textContent = 'WebMIDI unavailable'; return; }
   try {
     const access = await navigator.requestMIDIAccess({ sysex: true });
     let count = 0;
@@ -622,7 +814,6 @@ async function connectWebMidi() {
   }
 }
 
-// Build clickable FM-1 mini piano
 const keysEl = document.getElementById('pianoKeys');
 NOTES.forEach(k => {
   const b = document.createElement('div');
@@ -633,7 +824,6 @@ NOTES.forEach(k => {
   keysEl.appendChild(b);
 });
 
-// Live 240x240 FM-1 TFT Display Renderer
 function drawFm1Screen() {
   const canvas = document.getElementById('fm1Screen');
   const ctx = canvas.getContext('2d');
@@ -643,22 +833,18 @@ function drawFm1Screen() {
   const pg = STATE?.project?.pages?.[STATE.active_page_index];
   const accent = pg?.accent || '#06b6d4';
 
-  // Top bar
   ctx.fillStyle = accent;
   ctx.fillRect(0, 0, 240, 28);
   ctx.fillStyle = '#041016';
   ctx.font = 'bold 13px monospace';
   ctx.fillText(`FM-1 MOD | ${pg ? pg.name : 'RACK'}`, 8, 19);
 
-  // Pack title + module count
   ctx.fillStyle = '#94a3b8';
   ctx.font = '11px monospace';
-  const title = STATE ? STATE.project.name.slice(0, 26) : 'Loading…';
-  ctx.fillText(title, 8, 46);
+  ctx.fillText((STATE ? STATE.project.name : 'Loading…').slice(0, 26), 8, 46);
   ctx.fillStyle = '#64748b';
-  ctx.fillText(`MODS:${STATE?.project?.modules?.length ?? 0}  CBL:${STATE?.project?.cables?.length ?? 0}  BPM:${STATE?.project?.bpm ?? 120}`, 8, 62);
+  ctx.fillText(`MODS:${STATE?.project?.modules?.length ?? 0} CBL:${STATE?.project?.cables?.length ?? 0} MM:${STATE?.project?.mod_matrix?.length ?? 0}`, 8, 62);
 
-  // Oscilloscope box
   ctx.strokeStyle = '#1e293b';
   ctx.strokeRect(8, 72, 224, 74);
   ctx.beginPath();
@@ -681,7 +867,6 @@ function drawFm1Screen() {
   }
   ctx.stroke();
 
-  // Bottom K1-K4 bar meters
   ['K1','K2','K3','K4'].forEach((k, i) => {
     const x = 8 + i * 57;
     const map = pg?.knobs?.[k];
@@ -702,7 +887,6 @@ function drawFm1Screen() {
     ctx.font = '9px monospace';
     ctx.fillText((map?.label || '---').slice(0, 7), x + 4, 224);
   });
-
   requestAnimationFrame(drawFm1Screen);
 }
 

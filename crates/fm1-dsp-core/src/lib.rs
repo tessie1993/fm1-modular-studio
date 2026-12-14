@@ -1,9 +1,9 @@
-//! `fm1-dsp-core`: VCV Rack-inspired modular synthesizer DSP engine for M-VAVE FM-1.
+//! `fm1-dsp-core`: VCV Rack-inspired modular synthesizer DSP engine in Rust for M-VAVE FM-1.
 //!
 //! Designed to run:
 //! 1. Natively on Linux (unit tests, headless WAV rendering, host simulator)
 //! 2. Compiled to `wasm32-unknown-unknown` (browser FM-1 Modular Studio live audio)
-//! 3. Linked via C ABI (`extern "C"`) alongside C/C++ firmware modules for FM-1 (`fm1-dock` / `dinghy` / `fm1_open`)
+//! 3. Linked via C ABI (`extern "C"`) alongside C/C++ firmware modules for FM-1 (`fm1_open` / `fm1-dock` / `dinghy`)
 
 use core::f32::consts::TAU;
 
@@ -26,13 +26,13 @@ pub fn poly_blep(t: f32, dt: f32) -> f32 {
     }
 }
 
-/// Convert VCV Rack 1V/Oct pitch CV (0.0V = C4 = 261.6256 Hz) to frequency in Hz.
+/// Convert 1V/Oct pitch CV (0.0V = C4 = 261.6256 Hz) to frequency in Hz.
 #[inline]
 pub fn v_oct_to_hz(voct: f32) -> f32 {
     261.6256 * libm::powf(2.0, voct)
 }
 
-/// Convert MIDI note number (60 = C4) to VCV 1V/Oct voltage.
+/// Convert MIDI note number (60 = C4) to 1V/Oct voltage.
 #[inline]
 pub fn midi_to_voct(note: u8) -> f32 {
     (note as f32 - 60.0) / 12.0
@@ -42,19 +42,19 @@ pub fn midi_to_voct(note: u8) -> f32 {
 #[repr(u8)]
 pub enum ModuleKind {
     Vco = 0,
-    WavetableShrub = 1,
-    Prophet600Dual = 2,
-    MacroBraids = 3,
+    WavetableMorph = 1,
+    DualSyncOsc = 2,
+    MacroHarmonics = 3,
     ZdfSvfFilter = 4,
-    MoogLadder = 5,
+    Ladder24dB = 5,
     AdsrEnv = 6,
     Lfo = 7,
     FxDriveCrush = 8,
-    FxChorusDelay = 9,
+    FxTapeDelay = 9,
     MixerOut = 10,
 }
 
-/// Band-limited VCO supporting Saw, Pulse (PWM), Triangle, Sine, and Sub-oscillator.
+/// Band-limited VCO supporting Sine, Triangle, Saw, and PWM Pulse morphing.
 #[derive(Clone, Debug)]
 pub struct PolyBlepVco {
     pub phase: f32,
@@ -109,9 +109,9 @@ impl PolyBlepVco {
     }
 }
 
-/// Serum/Shrub-inspired wavetable oscillator with frame morph + warp (bend/FM/sync).
+/// Morphing wavetable oscillator with phase-bend warp and dual unison detune.
 #[derive(Clone, Debug)]
-pub struct ShrubWavetableOsc {
+pub struct WavetableMorphOsc {
     pub phase: f32,
     pub sample_rate: f32,
     pub wt_pos: f32,
@@ -120,7 +120,7 @@ pub struct ShrubWavetableOsc {
     phase_b: f32,
 }
 
-impl ShrubWavetableOsc {
+impl WavetableMorphOsc {
     pub fn new(sample_rate: f32) -> Self {
         Self {
             phase: 0.0,
@@ -134,7 +134,7 @@ impl ShrubWavetableOsc {
 
     #[inline]
     fn eval_frame(phase: f32, wt_pos: f32, warp: f32) -> f32 {
-        // Phase-bend warp (Serum Bend+/- style)
+        // Phase-bend nonlinear warp
         let bend = 1.0 + warp * 2.5;
         let warped = libm::powf(phase.clamp(0.0, 0.9999), bend);
         let p = warped * TAU;
@@ -164,7 +164,7 @@ impl ShrubWavetableOsc {
     }
 }
 
-/// Zero-Delay Feedback State-Variable Filter (Cytomic / TPT SVF — LP, BP, HP, Notch).
+/// Zero-Delay Feedback State-Variable Filter (TPT SVF — LP, BP, HP outputs).
 #[derive(Clone, Debug)]
 pub struct ZdfSvf {
     pub sample_rate: f32,
@@ -185,7 +185,7 @@ impl ZdfSvf {
         }
     }
 
-    /// Returns `(lowpass, bandpass, highpass)` simultaneously (classic Eurorack SVF outputs).
+    /// Returns `(lowpass, bandpass, highpass)` simultaneously.
     #[inline]
     pub fn process(&mut self, input: f32, cutoff_mod_oct: f32) -> (f32, f32, f32) {
         let fc = (self.cutoff_hz * libm::powf(2.0, cutoff_mod_oct))
@@ -209,7 +209,7 @@ impl ZdfSvf {
     }
 }
 
-/// Classic 4-pole nonlinear transistor ladder filter (Moog / Prophet-600 flavor).
+/// 4-pole nonlinear transistor ladder low-pass filter (24 dB/oct).
 #[derive(Clone, Debug)]
 pub struct LadderFilter {
     pub sample_rate: f32,
@@ -245,7 +245,7 @@ impl LadderFilter {
     }
 }
 
-/// ADSR Envelope Generator (exponential decay/release, gate-driven).
+/// ADSR Envelope Generator (gate-driven).
 #[derive(Clone, Debug)]
 pub struct Adsr {
     pub sample_rate: f32,
@@ -254,7 +254,7 @@ pub struct Adsr {
     pub sustain: f32,
     pub release_s: f32,
     level: f32,
-    stage: u8, // 0=idle, 1=attack, 2=decay, 3=sustain, 4=release
+    stage: u8,
     last_gate: bool,
 }
 
@@ -315,17 +315,17 @@ impl Adsr {
     }
 }
 
-/// Complete Modular Voice combining VCO + Shrub Wavetable + ZDF SVF + Ladder + ADSR + Drive.
+/// Complete Modular Voice combining PolyBLEP VCO + Wavetable Morph + ZDF SVF + 24dB Ladder + ADSR + Drive.
 #[derive(Clone, Debug)]
 pub struct Fm1ModularVoice {
     pub vco: PolyBlepVco,
-    pub shrub: ShrubWavetableOsc,
+    pub wt_morph: WavetableMorphOsc,
     pub svf: ZdfSvf,
     pub ladder: LadderFilter,
     pub amp_env: Adsr,
     pub filt_env: Adsr,
     pub osc_mix: f32,
-    pub filter_mode: u8, // 0=SVF LP, 1=SVF BP, 2=SVF HP, 3=Moog Ladder
+    pub filter_mode: u8, // 0=SVF LP, 1=SVF BP, 2=SVF HP, 3=24dB Ladder
     pub drive: f32,
 }
 
@@ -333,7 +333,7 @@ impl Fm1ModularVoice {
     pub fn new(sample_rate: f32) -> Self {
         Self {
             vco: PolyBlepVco::new(sample_rate),
-            shrub: ShrubWavetableOsc::new(sample_rate),
+            wt_morph: WavetableMorphOsc::new(sample_rate),
             svf: ZdfSvf::new(sample_rate),
             ladder: LadderFilter::new(sample_rate),
             amp_env: Adsr::new(sample_rate),
@@ -346,7 +346,7 @@ impl Fm1ModularVoice {
 
     pub fn render_sample(&mut self, voct: f32, gate: bool, env_to_cutoff: f32) -> f32 {
         let a = self.vco.process(voct, 0.0);
-        let b = self.shrub.process(voct);
+        let b = self.wt_morph.process(voct);
         let raw = a * (1.0 - self.osc_mix) + b * self.osc_mix;
         let fenv = self.filt_env.process(gate);
         let aenv = self.amp_env.process(gate);
@@ -383,8 +383,8 @@ pub extern "C" fn fm1_modular_set_param(param_id: u32, value: f32) {
         if let Some(ref mut v) = GLOBAL_VOICE {
             match param_id {
                 0 => v.vco.morph = value.clamp(0.0, 1.0),
-                1 => v.shrub.wt_pos = value.clamp(0.0, 1.0),
-                2 => v.shrub.warp = value.clamp(0.0, 1.0),
+                1 => v.wt_morph.wt_pos = value.clamp(0.0, 1.0),
+                2 => v.wt_morph.warp = value.clamp(0.0, 1.0),
                 3 => v.osc_mix = value.clamp(0.0, 1.0),
                 4 => {
                     v.svf.cutoff_hz = value.clamp(40.0, 16000.0);
@@ -405,10 +405,10 @@ pub extern "C" fn fm1_modular_set_param(param_id: u32, value: f32) {
 #[no_mangle]
 pub extern "C" fn fm1_modular_tick(midi_note: u8, gate: u8) -> f32 {
     unsafe {
-        if GLOBAL_VOICE.is_none() {
+        if (*core::ptr::addr_of!(GLOBAL_VOICE)).is_none() {
             GLOBAL_VOICE = Some(Fm1ModularVoice::new(SAMPLE_RATE_DEFAULT));
         }
-        if let Some(ref mut v) = GLOBAL_VOICE {
+        if let Some(ref mut v) = *core::ptr::addr_of_mut!(GLOBAL_VOICE) {
             v.render_sample(midi_to_voct(midi_note), gate != 0, 2.5)
         } else {
             0.0

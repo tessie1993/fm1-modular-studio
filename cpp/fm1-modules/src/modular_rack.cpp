@@ -19,13 +19,13 @@ inline float polyBlep(float t, float dt) {
 }
 } // namespace
 
-void ProphetDualOscModule::reset() {
+void DualSyncOscModule::reset() {
     phaseA_ = 0.0f;
     phaseB_ = 0.0f;
     outAudio = 0.0f;
 }
 
-void ProphetDualOscModule::setParam(int index, float value) {
+void DualSyncOscModule::setParam(int index, float value) {
     switch (index) {
         case 0: detuneSemi_ = std::clamp(value, -12.0f, 12.0f); break;
         case 1: oscMix_ = std::clamp(value, 0.0f, 1.0f); break;
@@ -35,7 +35,7 @@ void ProphetDualOscModule::setParam(int index, float value) {
     }
 }
 
-float ProphetDualOscModule::getParam(int index) const {
+float DualSyncOscModule::getParam(int index) const {
     switch (index) {
         case 0: return detuneSemi_;
         case 1: return oscMix_;
@@ -45,7 +45,7 @@ float ProphetDualOscModule::getParam(int index) const {
     }
 }
 
-void ProphetDualOscModule::process(const ProcessArgs& args) {
+void DualSyncOscModule::process(const ProcessArgs& args) {
     float freqA = 261.6256f * std::pow(2.0f, vOct + polyMod * 0.25f);
     float freqB = freqA * std::pow(2.0f, detuneSemi_ / 12.0f);
     float dtA = std::clamp(freqA * args.sampleTime, 1e-5f, 0.45f);
@@ -103,11 +103,9 @@ void StereoTapeDelayModule::process(const ProcessArgs&) {
     float dL = bufL_[readIdx];
     float dR = bufR_[readIdx];
 
-    // Warm tape lowpass in feedback path
     lpStateL_ += 0.35f * (dL - lpStateL_);
     lpStateR_ += 0.35f * (dR - lpStateR_);
 
-    // Ping-pong cross-feedback
     bufL_[writeIdx_] = std::tanh(inL + lpStateR_ * feedback_);
     bufR_[writeIdx_] = std::tanh(inR + lpStateL_ * feedback_);
     writeIdx_ = (writeIdx_ + 1) % kMaxSamples;

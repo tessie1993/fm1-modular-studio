@@ -4,7 +4,7 @@
   "name": "VCV Rack 2 Starter Modular",
   "category": "Modular",
   "author": "FM-1 Modular Studio",
-  "description": "Classic subtractive Eurorack voice: PolyBLEP VCO + Shrub Wavetable into ZDF SVF Filter, modulated by ADSR + LFO, into Tape Delay.",
+  "description": "Open-source Eurorack voice: PolyBLEP VCO + Morphing Wavetable into ZDF State-Variable Filter, modulated by ADSR + LFO, into Stereo Tape Delay.",
   "bpm": 120,
   "modules": [
     {
@@ -16,9 +16,9 @@
       "params": { "morph": 0.66, "detune": 0.0, "pw": 0.5, "level": 0.8 }
     },
     {
-      "id": "shrub_1",
-      "type": "shrub_wavetable",
-      "label": "SHRUB WT",
+      "id": "wt_1",
+      "type": "wt_morph",
+      "label": "WT MORPH",
       "hp": 12,
       "color": "#06b6d4",
       "params": { "wt_pos": 0.35, "warp": 0.22, "unison": 0.25, "level": 0.65 }
@@ -58,10 +58,14 @@
   ],
   "cables": [
     { "id": "c1", "from_module": "vco_1", "from_port": "OUT", "to_module": "svf_1", "to_port": "IN", "color": "#38bdf8" },
-    { "id": "c2", "from_module": "shrub_1", "from_port": "OUT", "to_module": "svf_1", "to_port": "IN", "color": "#22d3ee" },
+    { "id": "c2", "from_module": "wt_1", "from_port": "OUT", "to_module": "svf_1", "to_port": "IN", "color": "#22d3ee" },
     { "id": "c3", "from_module": "adsr_1", "from_port": "ENV", "to_module": "svf_1", "to_port": "CUT_CV", "color": "#34d399" },
-    { "id": "c4", "from_module": "lfo_1", "from_port": "CV", "to_module": "shrub_1", "to_port": "WT_CV", "color": "#c084fc" },
+    { "id": "c4", "from_module": "lfo_1", "from_port": "CV", "to_module": "wt_1", "to_port": "WT_CV", "color": "#c084fc" },
     { "id": "c5", "from_module": "svf_1", "from_port": "LP", "to_module": "fx_1", "to_port": "IN_L", "color": "#fbbf24" }
+  ],
+  "mod_matrix": [
+    { "source": "ENV1", "target_module": "svf_1", "target_param": "cutoff", "amount": 0.45 },
+    { "source": "LFO1", "target_module": "wt_1", "target_param": "wt_pos", "amount": 0.28 }
   ],
   "pages": [
     {
@@ -70,9 +74,9 @@
       "accent": "#06b6d4",
       "knobs": {
         "K1": { "module": "vco_1", "param": "morph", "label": "VCO WAVE" },
-        "K2": { "module": "shrub_1", "param": "wt_pos", "label": "WT POS" },
-        "K3": { "module": "shrub_1", "param": "warp", "label": "WT WARP" },
-        "K4": { "module": "shrub_1", "param": "unison", "label": "UNISON" }
+        "K2": { "module": "wt_1", "param": "wt_pos", "label": "WT POS" },
+        "K3": { "module": "wt_1", "param": "warp", "label": "WT WARP" },
+        "K4": { "module": "wt_1", "param": "unison", "label": "UNISON" }
       },
       "buttons": {
         "ENV": "Goto Page: ENV/MOD",

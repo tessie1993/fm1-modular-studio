@@ -1,23 +1,23 @@
 {
   "schema_version": "1.0",
-  "id": "guru600-prophet-brass",
-  "name": "Guru-600 Prophet Poly-Mod Brass",
-  "category": "Analog Tribute",
-  "author": "FM-1 Modular Studio (inspired by MarcGoudy/guru-600)",
-  "description": "Dual Prophet-600 VCOs with hard sync and Poly-Mod routed into a 24dB transistor ladder filter and stereo chorus/delay.",
+  "id": "dual-sync-analog-brass",
+  "name": "Dual-Sync Analog Poly-Mod Brass",
+  "category": "Analog Poly",
+  "author": "FM-1 Modular Studio",
+  "description": "Dual hard-sync analog VCOs with cross-modulation routed into a 24dB transistor ladder filter and stereo tape delay.",
   "bpm": 112,
   "modules": [
     {
-      "id": "p600_1",
-      "type": "prophet600_dual",
-      "label": "GURU-600 OSC",
+      "id": "sync_1",
+      "type": "dual_sync_osc",
+      "label": "DUAL SYNC OSC",
       "hp": 12,
       "color": "#ef4444",
       "params": { "detune": 0.14, "mix": 0.5, "sync": 0.0, "pw": 0.48 }
     },
     {
       "id": "ladder_1",
-      "type": "moog_ladder",
+      "type": "ladder_24db",
       "label": "24dB LADDER",
       "hp": 10,
       "color": "#f97316",
@@ -26,7 +26,7 @@
     {
       "id": "adsr_1",
       "type": "adsr_env",
-      "label": "P600 ENV",
+      "label": "BRASS ENV",
       "hp": 8,
       "color": "#10b981",
       "params": { "attack": 0.045, "decay": 0.42, "sustain": 0.72, "release": 0.55 }
@@ -34,35 +34,38 @@
     {
       "id": "fx_1",
       "type": "tape_delay",
-      "label": "CHORUS/DLY",
+      "label": "TAPE DLY",
       "hp": 10,
       "color": "#ec4899",
       "params": { "time_ms": 340, "feedback": 0.36, "mix": 0.32, "tone": 0.55 }
     }
   ],
   "cables": [
-    { "id": "c1", "from_module": "p600_1", "from_port": "OUT", "to_module": "ladder_1", "to_port": "IN", "color": "#f87171" },
+    { "id": "c1", "from_module": "sync_1", "from_port": "OUT", "to_module": "ladder_1", "to_port": "IN", "color": "#f87171" },
     { "id": "c2", "from_module": "adsr_1", "from_port": "ENV", "to_module": "ladder_1", "to_port": "CUT_CV", "color": "#34d399" },
     { "id": "c3", "from_module": "ladder_1", "from_port": "OUT", "to_module": "fx_1", "to_port": "IN_L", "color": "#fb923c" }
   ],
+  "mod_matrix": [
+    { "source": "ENV1", "target_module": "ladder_1", "target_param": "cutoff", "amount": 0.55 }
+  ],
   "pages": [
     {
-      "id": "page_p600",
-      "name": "GURU-600",
+      "id": "page_analog",
+      "name": "DUAL SYNC",
       "accent": "#ef4444",
       "knobs": {
-        "K1": { "module": "p600_1", "param": "detune", "label": "FINE DETUNE" },
-        "K2": { "module": "p600_1", "param": "mix", "label": "OSC A/B" },
+        "K1": { "module": "sync_1", "param": "detune", "label": "FINE DETUNE" },
+        "K2": { "module": "sync_1", "param": "mix", "label": "OSC A/B" },
         "K3": { "module": "ladder_1", "param": "cutoff", "label": "FILT CUT" },
         "K4": { "module": "ladder_1", "param": "resonance", "label": "FILT RES" }
       },
       "buttons": {
-        "ENV": "Poly-Mod Filter",
+        "ENV": "Cross-Mod Filter",
         "MOD": "Hard Sync Toggle",
-        "FX": "Stereo Chorus",
-        "PLAY": "Prophet Brass Chord",
+        "FX": "Stereo Delay",
+        "PLAY": "Analog Brass Chord",
         "REC": "Unison Stack",
-        "SAVE": "Save Guru Bank"
+        "SAVE": "Save Analog Bank"
       }
     }
   ]

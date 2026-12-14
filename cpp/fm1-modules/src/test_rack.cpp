@@ -4,7 +4,7 @@
 
 int main() {
     using namespace fm1::modular;
-    ProphetDualOscModule osc;
+    DualSyncOscModule osc;
     StereoTapeDelayModule delay;
     osc.setParam(0, 0.12f);
     osc.setParam(1, 0.5f);

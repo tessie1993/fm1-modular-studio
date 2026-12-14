@@ -1,53 +1,40 @@
 # FM-1 Modular Studio
 
-**VCV Rack 2-inspired Modular Synthesizer Firmware, Graphical Web Editor, Linux Emulator & AI Agent Workbench for the M-VAVE FM-1**
+**Open-Source VCV Rack 2-Inspired Modular Synthesizer Firmware, Graphical Web Editor, Linux Emulator & AI Agent Workbench for the M-VAVE FM-1**
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/tessie1993/fm1-modular-studio/blob/main/notebooks/FM1_Modular_Studio_Colab.ipynb)
 
 ## What's Inside
 
-1. **FM-1 Modular Studio Web Editor (`studio/`)**:
-   - **VCV Rack 2-style Modular Patchbay**: Add, swap, and cable modular synth components (`VCV PolyBLEP VCO`, `Shrub / Serum Wavetable`, `Guru-600 Prophet Dual Osc`, `Mutable Braids Macro Osc`, `ZDF SVF Filter`, `24dB Moog Ladder`, `ADSR`, `LFO`, `Stereo Tape Delay`, `SST Drive & Bitcrusher`) with live **Web Audio API** sound & **WebMIDI**.
-   - **FM-1 Hardware Pages & Button Mapping**: Visually design FM-1 hardware **Pages**, assign physical encoders **`K1`–`K4`** and buttons (`ENV`, `MOD`, `FX`, `PLAY`, `REC`, `SAVE`), and watch the live **240×240 FM-1 TFT Screen Simulator**.
-   - **Serum / Shrub-Style Banks & Packs (`banks/*.fm1pack.json`)**: Swap entire firmware packs (modules + cables + hardware pages + mappings) in one click.
-   - **Live Rust & C/C++ Firmware Codegen + `fm1-emu` Linux Emulator Bridge**.
-2. **Real-Time Agent Integration (`mcp/fm1_studio_mcp.py` & `.agents/`)**:
-   - Bidirectional WebSocket + REST + **Model Context Protocol (MCP)** bridge so **Antigravity (`agy`)** and **Google Colab** agents can **observe** your live rack/screen and **control** the editor alongside manual mouse editing.
-   - Pre-configured `.agents/mcp_config.json` linking:
-     - `fm1-modular-studio` (live graphical editor MCP)
-     - `colab-mcp` (`googlecolab/colab-mcp`)
-     - `gitkraken` (`gk mcp`)
-     - `google-developer-knowledge` (`developerknowledge.googleapis.com/mcp`)
-     - `fm1-workbench` (`thegiantsnail/fm1-workbench-public`)
-3. **Rust & C++ Modular DSP Libraries (`crates/fm1-dsp-core` & `cpp/fm1-modules`)**:
-   - `crates/fm1-dsp-core`: Allocation-free Rust modular DSP engine targeting native Linux, `wasm32-unknown-unknown`, and C ABI (`extern "C"`), tested with `fundsp` & `dasp`.
-   - `cpp/fm1-modules`: VCV Rack-inspired C++17 module framework wired to vendored `Signalsmith DSP`, `SST Filters`, `DaisySP`, and Mutable Instruments algorithms.
-4. **Full Upstream Ecosystem (`vendor/MANIFEST.json`, hydrated via `scripts/fetch-vendor.sh`)**:
-   - **FM-1 Firmware Templates & Tools**: `m-vave/fm1_open`, `MarcGoudy/guru-600`, `joakimeriksson/fm1-dock`, `joakimeriksson/fm1-emu`, `hugelton/Felucca`, `felucca-bsp`, `Felucca-Engines`, `zvenson/dinghy`, `charlesvestal/fm1-base`, `Quixotic7/MvaveFM1-Designer`, `thegiantsnail/fm1-workbench-public`, `cicloid/awesome-fm-1`, `aroum/fm1-custom-fw`, `AL-255/FM-1-RE`, `DimmKirr/fm1-playwright`, `maxfridbe/mvave-fm1`, `jvitkauskas/pi32v2-isa`.
-   - **VCV Rack 2**: `Rack-SDK-2.6.6-lin-x64`, `VCVRack/Rack`, `Fundamental`, `AudibleInstruments`, `Befaco`, `ESeries`, `pichenettes-eurorack`, `BogaudioModules`, `surge-rack`.
-   - **Audio DSP Libraries**: `DaisySP`, `sst-filters`, `sst-effects`, `sst-waveshapers`, `signalsmith-dsp`, `airwindows`, `fundsp`, `nih-plug`.
+1. **Real Flashable FM-1 Modular Firmware (`firmware/`)**:
+   - **`FM1_MODULAR_RACK.fwsc`** (`python3 firmware/build_fm1_modular_rack.py`): 4-voice polyphonic fixed-point modular synthesizer firmware compiled natively on Linux for the JieLi AC791N `pi32v2` CPU — reading your edited modules, patch topology, and `K1`–`K4` hardware page labels straight from the Web Editor (`generated_fm1_modular.h`), with a live 240×240 TFT oscilloscope, USB Audio/MIDI, TRS MIDI, FM-1 Mirror, and >500 KiB free flash.
+   - **`FM1_MODULAR_OPEN.fwsc`** (`python3 firmware/build_fm1_open_modular.py`): Official `m-vave/fm1_open` V14 SDK compiled and `.fwsc`-packaged natively on Linux.
+   - Verified end-to-end in the Linux **`fm1-emu`** hardware emulator (real 44.1 kHz WAV audio + 240×240 LCD capture).
+2. **FM-1 Modular Studio Web Editor (`studio/`)**:
+   - **VCV Rack 2-Style Modular Patchbay**: Add, swap, and cable modular synth components (`VCV PolyBLEP VCO`, `Wavetable Morph Osc`, `Dual-Sync Analog Osc`, `Mutable Braids Macro Osc`, `ZDF SVF Filter`, `24dB Transistor Ladder`, `ADSR`, `LFO`, `Stereo Tape Delay`, `SST Drive & Bitcrusher`) with live **Web Audio API** sound & **WebMIDI**.
+   - **Drag-and-Drop Modulation Routing & Mod Matrix**: Drag modulation pills (`ENV1`, `LFO1`, `MACRO 1–4`, `NOTE`, `VELO`, `RAND`) directly onto module parameters, inspect bipolar mod arcs and the interactive Mod Matrix & Signal Flow overview.
+   - **FM-1 Hardware Pages & Button Mapping**: Visually design FM-1 hardware **Pages**, assign physical encoders **`K1`–`K4`** and buttons (`ENV`, `MOD`, `FX`, `PLAY`, `REC`, `SAVE`), and preview the live **240×240 FM-1 TFT Screen**.
+   - **128-Slot Bank Librarian & Modular Packs (`banks/*.fm1pack.json`)**: Swap entire firmware packs (modules + cables + mod matrix + hardware pages + mappings) in one click and sync over WebMIDI SysEx.
+   - **One-Click Build `.fwsc` & Run `fm1-emu`**: Compile your edited modular rack directly from the browser, inspect the real emulated 240×240 FM-1 LCD image + WAV audio stats, and download the `.fwsc` file for your FM-1.
+3. **Google Colab Workspace (`notebooks/FM1_Modular_Studio_Colab.ipynb`)**:
+   - Runs **FM-1 Modular Studio** inside Colab (`serve_kernel_port_as_iframe(8765)`), **VCV Rack 2 Desktop** live in Colab (`Xvfb` + `noVNC`), **interactive `fm1-emu` Browser WASM + Headless CLI**, **VCV Library Explorer** (646 plugins / 5,434 modules / 442 open-source repos), and **Antigravity CLI (`agy`) + Colab MCP**.
+4. **Hardware Specs & Scraped Community Feature Matrix (`docs/`)**:
+   - [`docs/FM1_HARDWARE_SPECS_AND_MAPPING.md`](docs/FM1_HARDWARE_SPECS_AND_MAPPING.md) — JieLi AC791N chipset, flash map, GPIO/SPI1/ALNK0 pinouts, 27 keys, 14 buttons, 7 encoders, 41 LED IDs, and MIDI/SysEx protocols.
+   - [`docs/FM1_COMMUNITY_FEATURES_MATRIX.md`](docs/FM1_COMMUNITY_FEATURES_MATRIX.md) — Scraped feature comparison across open-source FM-1 community firmwares.
 
 ## Quick Start
 
 ```bash
-# 1. Run idempotent environment setup (installs JieLi pi32v2 toolchain, AC79 SDK,
-#    fm1-emu, colab CLI, agy CLI, GitKraken CLI, VCV Rack 2 SDK, and all vendor repos)
+# 1. Run idempotent environment setup (JieLi pi32v2 toolchain, AC791N SDK, fm1-emu,
+#    VCV Rack 2 Free + SDK + Library, Colab/Antigravity/GitKraken CLIs, and all vendor repos)
 bash scripts/setup-env.sh
 
 # 2. Launch FM-1 Modular Studio web editor (http://localhost:8765)
 bash scripts/start-studio.sh
 
-# 3. Run Rust & C++ DSP tests
-cargo test
-cargo check --target wasm32-unknown-unknown
-ctest --test-dir cpp/fm1-modules/build --output-on-failure
-```
-
-## Google Colab Workflow
-
-Open [`notebooks/FM1_Modular_Studio_Colab.ipynb`](notebooks/FM1_Modular_Studio_Colab.ipynb) directly in Google Colab, or provision a Colab runtime from your terminal using the installed Google Colab CLI:
-
-```bash
-colab new --gpu T4
-colab exec -f scripts/setup-env.sh
+# 3. Compile custom modular firmware & verify in fm1-emu
+python3 firmware/build_fm1_modular_rack.py
+fm1-emu --fwsc build/FM1_MODULAR_RACK.fwsc --ms 750 \
+  --keys '150-650:midi:903c64,200-650:midi:904064,250-650:midi:904364' \
+  --wav build/preview.wav --snap 500
 ```
