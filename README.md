@@ -19,11 +19,11 @@
 3. **VCV Rack 2 Linux Installation & Secret-Backed Auth (`scripts/vcv_auth_sync.py`, `scripts/launch-vcv-rack.sh`)**:
    - Official VCV Rack 2 Linux x64 binary (`~/.local/bin/vcv-rack`), Rack SDK, full Rack source, 646-plugin Library index (5,434 modules / 442 open-source repos), and 14 flagship open-source module packs.
    - Authenticates headless with `VCV_EMAIL` / `VCV_PASSWORD` (or `VCV_LIBRARY_TOKEN`) stored as Antigravity environment secrets into `~/.local/share/Rack2/settings.json` (never committed to git).
-4. **MCP Servers & Antigravity Agent Skills (`.agents/mcp_config.json`, `.agents/skills/`)**:
-   - **7 MCP servers**: `fm1-modular-studio`, `fm1-open-workbench` (`vendor/fm1/fm1-workbench/mcp_server/fm1_mcp.py`), `playwright-ui` (`@playwright/mcp`), `shadcn-ui`, `colab-mcp`, `gitkraken`, and `google-developer-knowledge`.
-   - **2 Antigravity skills**: `fm1-modular-dev` (firmware/DSP/emulator workflow) and `ui-design-studio` (240×240 RGB565 TFT + web editor design & Playwright visual verification).
-5. **Google Colab Workspace (`notebooks/FM1_Modular_Studio_Colab.ipynb`)**:
-   - Runs **FM-1 Modular Studio** inside Colab (`serve_kernel_port_as_iframe(8765)`), **VCV Rack 2 Desktop** live in Colab (`Xvfb` + `noVNC`), **interactive `fm1-emu` Browser WASM + Headless CLI**, **VCV Library Explorer**, and **Antigravity CLI (`agy`) + Colab MCP**.
+4. **MCP Servers, Graphify Knowledge Graph & Antigravity Skills (`.agents/mcp_config.json`, `.agents/skills/`, `graphify-out/`)**:
+   - **8 MCP servers**: `graphify` (`~/.local/bin/graphify-mcp` over `graphify-out/graph.json`), `fm1-modular-studio`, `fm1-open-workbench` (`vendor/fm1/fm1-workbench/mcp_server/fm1_mcp.py`), `playwright-ui` (`@playwright/mcp`), `shadcn-ui`, `colab-mcp`, `gitkraken`, and `google-developer-knowledge`.
+   - **3 Antigravity skills**: `fm1-modular-dev`, `ui-design-studio`, and `graphify-fm1-studio` (plus native Graphify `.agents/rules/graphify.md` & git hooks).
+5. **GPU-Accelerated Google Colab Workspace (`notebooks/FM1_Modular_Studio_Colab.ipynb`)**:
+   - Configured with `accelerator: "GPU"` (T4/L4/A100), optional **Ollama local GPU AI Agent** wired directly into **FM-1 Modular Studio's `🎨 UI & Settings` tab** (`serve_kernel_port_as_iframe(8765)`), **VCV Rack 2 Desktop** live in Colab (`Xvfb` + `noVNC`), **interactive `fm1-emu`**, **VCVRack/library Explorer** (646 plugins / 5,434 modules), and **Antigravity CLI (`agy`) + Colab MCP**.
 6. **Hardware Specs & Scraped Community Feature Matrix (`docs/`)**:
    - [`docs/FM1_HARDWARE_SPECS_AND_MAPPING.md`](docs/FM1_HARDWARE_SPECS_AND_MAPPING.md) — JieLi AC791N chipset, flash map, GPIO/SPI1/ALNK0 pinouts, 27 keys, 14 buttons, 7 encoders, 41 LED IDs, Wi-Fi `wl30` MMIO, MIDI/SysEx, and Move bridge mappings.
    - [`docs/FM1_COMMUNITY_FEATURES_MATRIX.md`](docs/FM1_COMMUNITY_FEATURES_MATRIX.md) — Scraped feature comparison across open-source FM-1 community firmwares.

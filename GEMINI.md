@@ -10,9 +10,10 @@ This repository is the **M-VAVE FM-1 Modular Firmware & Visual Editor Suite** (`
   - `python3 firmware/build_fm1_modular_rack.py` → `build/FM1_MODULAR_RACK.fwsc` (4-voice VCV-style modular rack compiled from Web Editor `generated_fm1_modular.h`, >500 KiB free flash, fast boot in `fm1-emu`).
   - `python3 firmware/build_fm1_open_modular.py` → `build/FM1_MODULAR_OPEN.fwsc` (official `m-vave/fm1_open` V14 SDK compiled natively on Linux).
 
-## Live Editor & Agent Integration
+## Live Editor, Graphify Knowledge Graph & Agent Integration
+- **Graphify Knowledge Graph (`graphify-out/graph.json`)**: Always query Graphify first (via the `graphify` MCP server or `graphify def/callers/callees/outline/query/explain` CLI) before running broad `rg` or multi-file reads. Refresh with `graphify extract . --code-only --cargo --global --as fm1-modular-studio` (also maintained automatically by installed git hooks).
 - The graphical web editor runs via `bash scripts/start-studio.sh` on port `${FM1_STUDIO_PORT:-8765}`.
-- Use the `fm1-modular-studio` MCP server (`mcp/fm1_studio_mcp.py`) to inspect and control the live modular rack, patch cables, drag-and-drop mod matrix, FM-1 hardware pages, button/knob mappings, `.fm1pack.json` banks, `.fwsc` builds, and `fm1-emu` runs.
+- Use the `fm1-modular-studio` MCP server (`mcp/fm1_studio_mcp.py`) to inspect and control the live modular rack, patch cables, drag-and-drop mod matrix, 240×240 TFT UI Designer, firmware features/settings, FM-1 hardware pages, button/knob mappings, `.fm1pack.json` banks, `.fwsc` builds, and `fm1-emu` runs.
 - Keep embedded DSP code allocation-free (`crates/fm1-dsp-core`, `cpp/fm1-modules`, `firmware/rack_src/fm1_modular_rack.c`; integer-only Q15 fixed-point for `pi32v2` bare-metal).
 - Do not include references to proprietary software brands or closed-source synth names in project code, UI, or docs.
 - Never commit secrets or `.env` files.

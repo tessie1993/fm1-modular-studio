@@ -35,6 +35,11 @@
       "args": ["mcp"],
       "description": "GitKraken CLI MCP server for git workflows, branches, PRs, and commit context."
     },
+    "graphify": {
+      "command": "/home/antigravity/.local/bin/graphify-mcp",
+      "args": ["/home/antigravity/tessie1993/fm1-modular-studio/graphify-out/graph.json"],
+      "description": "Graphify codebase knowledge graph MCP server for instant architectural queries, caller/callee tracing, symbol lookup, and blast-radius analysis across fm1-modular-studio."
+    },
     "google-developer-knowledge": {
       "url": "https://developerknowledge.googleapis.com/mcp",
       "description": "Official Google Developer Knowledge MCP server for Google Cloud, Colab, Android, Firebase, and Antigravity docs."

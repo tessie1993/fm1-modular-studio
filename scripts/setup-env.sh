@@ -124,4 +124,24 @@ if [ ! -f "$ROOT/build/FM1_MODULAR_RACK.fwsc" ] && [ -f "$ROOT/firmware/build_fm
   python3 "$ROOT/firmware/build_fm1_modular_rack.py" >/dev/null
 fi
 
+# 14. Graphify CLI + MCP server (knowledge graph navigation for Antigravity)
+if ! command -v graphify-mcp >/dev/null 2>&1; then
+  uv tool install --with mcp graphifyy >/dev/null 2>&1 || python3 -m pip install -q --upgrade graphifyy mcp
+fi
+if command -v graphify >/dev/null 2>&1; then
+  if [ ! -f "$ROOT/graphify-out/graph.json" ]; then
+    (cd "$ROOT" && graphify extract . --code-only --cargo --global --as fm1-modular-studio >/dev/null 2>&1 || true)
+  fi
+  mkdir -p "$HOME/.gemini/antigravity"
+  python3 - "$HOME/.gemini/antigravity/mcp_config.json" "$HOME/.local/bin/graphify-mcp" "$ROOT/graphify-out/graph.json" <<'PY'
+import json, sys
+from pathlib import Path
+cfg_path, bin_path, graph_path = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+data = json.loads(cfg_path.read_text(encoding="utf-8")) if cfg_path.exists() else {}
+servers = data.setdefault("mcpServers", {})
+servers["graphify"] = {"command": bin_path, "args": [graph_path]}
+cfg_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+PY
+fi
+
 echo "=== FM-1 Modular Studio environment ready ==="

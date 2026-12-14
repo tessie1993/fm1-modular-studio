@@ -1,0 +1,10 @@
+vendor/
+build/
+target/
+.git/
+__pycache__/
+*.fwsc
+*.bin
+*.wav
+*.png
+*.bmp

@@ -537,9 +537,9 @@ static void app_main(void) {
     uint8_t held[27] = {0};
     int32_t oct = 0;
 
-    apply_generated_studio_config();
     midi_ch = 0;
     clk_tempo = 120;
+    apply_generated_studio_config();
     link_set(move_bridge_mode);
     draw_modular_screen();
 

@@ -1,0 +1,147 @@
+{
+  ".agents/environment.json": {
+    "mtime": 1797210171.2182996,
+    "seen": 1797217543.1942828,
+    "ast_hash": "81817374c3158efe0e14f612a97aa6c6",
+    "semantic_hash": "81817374c3158efe0e14f612a97aa6c6",
+    "ast_empty": true
+  },
+  ".agents/mcp_config.json": {
+    "mtime": 1797217586.5002344,
+    "seen": 1797217874.1263826,
+    "ast_hash": "7b2acc063c366fa5f5a6376981c97d5a",
+    "semantic_hash": "7b2acc063c366fa5f5a6376981c97d5a",
+    "ast_empty": true
+  },
+  "Cargo.toml": {
+    "mtime": 1797209882.4836953,
+    "seen": 1797217543.1942961,
+    "ast_hash": "a7dce62c80eb5c5ca231c7f4dbd0b7ff",
+    "semantic_hash": "a7dce62c80eb5c5ca231c7f4dbd0b7ff",
+    "ast_empty": true
+  },
+  "banks/dual-sync-analog-brass.fm1pack.json": {
+    "mtime": 1797211077.3105218,
+    "seen": 1797217543.1942992,
+    "ast_hash": "27e6edb790a347e44642c54b511b3e62",
+    "semantic_hash": "27e6edb790a347e44642c54b511b3e62",
+    "ast_empty": true
+  },
+  "banks/pathfinder-generative-live.fm1pack.json": {
+    "mtime": 1797216817.115598,
+    "seen": 1797217543.1943016,
+    "ast_hash": "9e7b2f387143ec640bed44f85947e29b",
+    "semantic_hash": "9e7b2f387143ec640bed44f85947e29b",
+    "ast_empty": true
+  },
+  "banks/vcv-modular-starter.fm1pack.json": {
+    "mtime": 1797211071.6061213,
+    "seen": 1797217543.1943047,
+    "ast_hash": "4437f508f5d830045396428a6ddabcd5",
+    "semantic_hash": "4437f508f5d830045396428a6ddabcd5",
+    "ast_empty": true
+  },
+  "banks/wavetable-morph-bass.fm1pack.json": {
+    "mtime": 1797211077.7505527,
+    "seen": 1797217543.1943078,
+    "ast_hash": "efcb77f2ebcb090d850f1d06534a89af",
+    "semantic_hash": "efcb77f2ebcb090d850f1d06534a89af",
+    "ast_empty": true
+  },
+  "cpp/fm1-modules/include/fm1_module_api.hpp": {
+    "mtime": 1797211006.9178538,
+    "seen": 1797217543.1943104,
+    "ast_hash": "b4defc6821ae0f2991b89b8fd555fe16",
+    "semantic_hash": "b4defc6821ae0f2991b89b8fd555fe16"
+  },
+  "cpp/fm1-modules/src/modular_rack.cpp": {
+    "mtime": 1797211009.402003,
+    "seen": 1797217543.1944535,
+    "ast_hash": "c7c07efbff0bd7c181f2e56fb2096ca5",
+    "semantic_hash": "c7c07efbff0bd7c181f2e56fb2096ca5"
+  },
+  "cpp/fm1-modules/src/test_rack.cpp": {
+    "mtime": 1797211010.0140398,
+    "seen": 1797217543.1945658,
+    "ast_hash": "a8edaea29a8e4ecdd5b49cbae93da542",
+    "semantic_hash": "a8edaea29a8e4ecdd5b49cbae93da542"
+  },
+  "crates/fm1-dsp-core/Cargo.toml": {
+    "mtime": 1797209911.285396,
+    "seen": 1797217543.194722,
+    "ast_hash": "53cfb1ee36af5e7d4c129b358bd81db4",
+    "semantic_hash": "53cfb1ee36af5e7d4c129b358bd81db4"
+  },
+  "crates/fm1-dsp-core/src/lib.rs": {
+    "mtime": 1797210999.617416,
+    "seen": 1797217543.194822,
+    "ast_hash": "ecc7dcfa9f28fa6064a7d148071aa1e0",
+    "semantic_hash": "ecc7dcfa9f28fa6064a7d148071aa1e0"
+  },
+  "firmware/build_fm1_modular_rack.py": {
+    "mtime": 1797211234.0373135,
+    "seen": 1797217543.1949146,
+    "ast_hash": "ac771e4364ed2792dc818ffca87a82b8",
+    "semantic_hash": "ac771e4364ed2792dc818ffca87a82b8"
+  },
+  "firmware/build_fm1_open_modular.py": {
+    "mtime": 1797210911.404119,
+    "seen": 1797217543.1949914,
+    "ast_hash": "b82c5b72f89f2e3228af4bce885d6d51",
+    "semantic_hash": "b82c5b72f89f2e3228af4bce885d6d51"
+  },
+  "firmware/rack_src/fm1_modular_rack.c": {
+    "mtime": 1797217855.4134088,
+    "seen": 1797217874.1284397,
+    "ast_hash": "49051ce7c71a0f92a5f56a390e76804d",
+    "semantic_hash": "49051ce7c71a0f92a5f56a390e76804d"
+  },
+  "mcp/fm1_studio_mcp.py": {
+    "mtime": 1797217232.830804,
+    "seen": 1797217543.1951532,
+    "ast_hash": "08e67870aa5811e102a0d00cf213ff9a",
+    "semantic_hash": "08e67870aa5811e102a0d00cf213ff9a"
+  },
+  "scripts/fetch-vendor.sh": {
+    "mtime": 1797216869.772585,
+    "seen": 1797217543.1952288,
+    "ast_hash": "6cd769114b5987ca0c117d939139cf9b",
+    "semantic_hash": "6cd769114b5987ca0c117d939139cf9b"
+  },
+  "scripts/launch-vcv-rack.sh": {
+    "mtime": 1797216698.3843753,
+    "seen": 1797217543.1953027,
+    "ast_hash": "2768e9b891d2dcf0f62675738ef0d3dc",
+    "semantic_hash": "2768e9b891d2dcf0f62675738ef0d3dc"
+  },
+  "scripts/setup-env.sh": {
+    "mtime": 1797217586.5082352,
+    "seen": 1797217874.1290958,
+    "ast_hash": "91f8764712b205b65250d65967593317",
+    "semantic_hash": "91f8764712b205b65250d65967593317"
+  },
+  "scripts/start-studio.sh": {
+    "mtime": 1797210201.6883104,
+    "seen": 1797217543.1960273,
+    "ast_hash": "75cdb2877e13573546a530f3e8ce1e81",
+    "semantic_hash": "75cdb2877e13573546a530f3e8ce1e81"
+  },
+  "scripts/vcv_auth_sync.py": {
+    "mtime": 1797216698.3763745,
+    "seen": 1797217543.196103,
+    "ast_hash": "55b3b42526ddca1d845ab69f1f5d1852",
+    "semantic_hash": "55b3b42526ddca1d845ab69f1f5d1852"
+  },
+  "scripts/vcv_library_fetch.py": {
+    "mtime": 1797210260.5561368,
+    "seen": 1797217543.1961765,
+    "ast_hash": "a5f41b8d0c364da4e4ce08116a52d9ee",
+    "semantic_hash": "a5f41b8d0c364da4e4ce08116a52d9ee"
+  },
+  "studio/server.py": {
+    "mtime": 1797217315.6026511,
+    "seen": 1797217543.1962526,
+    "ast_hash": "a9bdeb270bb746c307969a501efd2cd9",
+    "semantic_hash": "a9bdeb270bb746c307969a501efd2cd9"
+  }
+}
