@@ -72,7 +72,7 @@ if [ ! -x "$HOME/.local/bin/fm1-emu" ]; then
   fi
 fi
 
-# 4. JieLi pi32v2 Linux toolchain (required to compile .fwsc firmware)
+# 4. JieLi pi32v2 Linux toolchain & AC791N SDK (required to compile .fwsc firmware)
 if [ ! -e "$HOME/.jieli/toolchain" ]; then
   if curl -fL --retry 3 https://pkgman.jieliapp.com/s/linux-toolchain -o /tmp/jieli-tc.tar.xz; then
     tar -xJf /tmp/jieli-tc.tar.xz -C "$HOME/.jieli"
@@ -83,8 +83,12 @@ if [ ! -e "$HOME/.jieli/toolchain" ]; then
     echo "[warn] JieLi pi32v2 toolchain download failed — check network and re-run setup-env.sh"
   fi
 fi
+if [ ! -d "$HOME/fw-AC79_AIoT_SDK/.git" ]; then
+  git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+    https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK" || echo "[warn] AC79 SDK clone skipped"
+fi
 
-# Fast Colab mode stops after core FM-1 repos so the Visual Suite opens in <45 seconds!
+# Fast Colab mode stops after core FM-1 repos so the Visual Suite opens quickly with full .fwsc compiler!
 if [ "$COLAB_FAST" -eq 1 ]; then
   bash "$ROOT/scripts/fetch-vendor.sh" --core-only
   echo "=== FM-1 Modular Studio Colab Fast Environment Ready ==="
@@ -97,7 +101,12 @@ if ! command -v uv >/dev/null 2>&1; then
   export PATH="$HOME/.local/bin:$PATH"
 fi
 if command -v uv >/dev/null 2>&1 && ! command -v colab >/dev/null 2>&1; then
-  uv tool install google-colab-cli || true
+  uv tool install --with keyrings.alt google-colab-cli || true
+fi
+mkdir -p "$HOME/.config/python_keyring"
+if [ ! -f "$HOME/.config/python_keyring/keyringrc.cfg" ]; then
+  printf '[backend]\ndefault-keyring=keyrings.alt.file.PlaintextKeyring\n' > "$HOME/.config/python_keyring/keyringrc.cfg"
+  chmod 600 "$HOME/.config/python_keyring/keyringrc.cfg"
 fi
 
 # 6. Playwright UI MCP & Context7 Docs MCP servers (Node)
@@ -118,13 +127,7 @@ if ! command -v gk >/dev/null 2>&1; then
   fi
 fi
 
-# 8. JieLi AC791N SDK
-if [ ! -d "$HOME/fw-AC79_AIoT_SDK/.git" ]; then
-  git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
-    https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK" || echo "[warn] AC79 SDK clone skipped"
-fi
-
-# 9. Rust toolchain (rustc/cargo) + WASM target
+# 8. Rust toolchain (rustc/cargo) + WASM target
 if ! command -v cargo >/dev/null 2>&1; then
   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y || true
   export PATH="$HOME/.cargo/bin:$PATH"
