@@ -1,0 +1,9 @@
+{
+  "install": "bash scripts/setup-env.sh",
+  "terminals": [
+    {
+      "name": "FM-1 Modular Studio",
+      "command": "bash scripts/start-studio.sh"
+    }
+  ]
+}

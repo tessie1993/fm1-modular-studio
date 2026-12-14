@@ -1,0 +1,70 @@
+{
+  "schema_version": "1.0",
+  "id": "shrub-serum-wavetable-bass",
+  "name": "Shrub Wavetable Sub-Bass",
+  "category": "Wavetable / Bass",
+  "author": "FM-1 Modular Studio (inspired by Shrub & Serum)",
+  "description": "High-energy Serum/Shrub style warped wavetable bass with ZDF bandpass growl, drive/bitcrush saturation, and synced LFO wobble.",
+  "bpm": 140,
+  "modules": [
+    {
+      "id": "shrub_1",
+      "type": "shrub_wavetable",
+      "label": "SHRUB WT-A",
+      "hp": 12,
+      "color": "#06b6d4",
+      "params": { "wt_pos": 0.72, "warp": 0.58, "unison": 0.45, "level": 0.9 }
+    },
+    {
+      "id": "svf_1",
+      "type": "zdf_svf",
+      "label": "GROWLER SVF",
+      "hp": 10,
+      "color": "#f59e0b",
+      "params": { "cutoff": 720, "resonance": 0.62, "drive": 2.4, "mode": 0 }
+    },
+    {
+      "id": "lfo_1",
+      "type": "lfo_mod",
+      "label": "WOBBLE LFO",
+      "hp": 8,
+      "color": "#a855f7",
+      "params": { "rate": 4.66, "depth": 0.78, "shape": 1, "sync": 1 }
+    },
+    {
+      "id": "drive_1",
+      "type": "fx_drive_crush",
+      "label": "TUBE/CRUSH",
+      "hp": 8,
+      "color": "#f43f5e",
+      "params": { "drive": 2.8, "bits": 12, "downsample": 1, "mix": 0.55 }
+    }
+  ],
+  "cables": [
+    { "id": "c1", "from_module": "shrub_1", "from_port": "OUT", "to_module": "svf_1", "to_port": "IN", "color": "#22d3ee" },
+    { "id": "c2", "from_module": "lfo_1", "from_port": "CV", "to_module": "svf_1", "to_port": "CUT_CV", "color": "#c084fc" },
+    { "id": "c3", "from_module": "lfo_1", "from_port": "CV", "to_module": "shrub_1", "to_port": "WT_CV", "color": "#a855f7" },
+    { "id": "c4", "from_module": "svf_1", "from_port": "LP", "to_module": "drive_1", "to_port": "IN", "color": "#fbbf24" }
+  ],
+  "pages": [
+    {
+      "id": "page_shrub",
+      "name": "SHRUB BASS",
+      "accent": "#06b6d4",
+      "knobs": {
+        "K1": { "module": "shrub_1", "param": "wt_pos", "label": "WT POS" },
+        "K2": { "module": "shrub_1", "param": "warp", "label": "BEND WARP" },
+        "K3": { "module": "lfo_1", "param": "rate", "label": "WOB RATE" },
+        "K4": { "module": "drive_1", "param": "drive", "label": "FILTH DRV" }
+      },
+      "buttons": {
+        "ENV": "Env->Warp",
+        "MOD": "LFO Rate x2",
+        "FX": "Bitcrush Punch",
+        "PLAY": "Bass Drop Riff",
+        "REC": "Macro Morph",
+        "SAVE": "Save Shrub Pack"
+      }
+    }
+  ]
+}

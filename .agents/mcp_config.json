@@ -1,0 +1,33 @@
+{
+  "mcpServers": {
+    "fm1-modular-studio": {
+      "command": "python3",
+      "args": ["mcp/fm1_studio_mcp.py"],
+      "env": {
+        "FM1_STUDIO_URL": "http://127.0.0.1:8765",
+        "FM1_STUDIO_TIMEOUT": "15"
+      },
+      "description": "Observe and control the live FM-1 Modular Studio graphical editor (VCV rack, cables, FM-1 pages, K1-K4 mappings, banks, codegen, and fm1-emu)."
+    },
+    "colab-mcp": {
+      "command": "uvx",
+      "args": ["git+https://github.com/googlecolab/colab-mcp"],
+      "timeout": 30000,
+      "description": "Official Google Colab MCP Server for bridging Antigravity agents to Google Colab runtimes and notebooks."
+    },
+    "gitkraken": {
+      "command": "gk",
+      "args": ["mcp"],
+      "description": "GitKraken CLI MCP server for git workflows, branches, PRs, and commit context."
+    },
+    "google-developer-knowledge": {
+      "url": "https://developerknowledge.googleapis.com/mcp",
+      "description": "Official Google Developer Knowledge MCP server for Google Cloud, Colab, Android, Firebase, and Antigravity docs."
+    },
+    "fm1-workbench": {
+      "command": "python3",
+      "args": ["vendor/fm1/fm1-workbench/mcp_server/server.py"],
+      "description": "Community FM-1 Workbench MCP server for hardware MIDI/SysEx DX7 patch control and probing."
+    }
+  }
+}

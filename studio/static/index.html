@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FM-1 Modular Studio — VCV Rack × Shrub × M-VAVE FM-1</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #131823;
+    --panel2: #192030;
+    --border: #263044;
+    --text: #e6edf7;
+    --muted: #8b9bb4;
+    --accent: #06b6d4;
+    --accent2: #f59e0b;
+    --ok: #10b981;
+    --danger: #f43f5e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px; background: #0f131d; border-bottom: 1px solid var(--border); gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.4px; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #1e293b; color: var(--accent); border: 1px solid #2b3c57; }
+  .badge.ok { color: var(--ok); border-color: #164e3f; background: #0c261f; }
+  .tabs { display: flex; gap: 6px; }
+  .tab {
+    background: transparent; color: var(--muted); border: 1px solid transparent;
+    padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px;
+  }
+  .tab.active { background: var(--panel2); color: var(--text); border-color: var(--border); }
+  .workspace { flex: 1; display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
+  .main { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  button, select, input {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 10px; font-size: 12px;
+  }
+  button { cursor: pointer; font-weight: 600; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: #0e7490; border-color: #06b6d4; }
+  button.danger { background: #4c1120; border-color: #be123c; color: #fecdd3; }
+  .view { flex: 1; overflow: auto; padding: 14px; display: none; }
+  .view.active { display: block; }
+
+  /* Modular Rack */
+  .rack-wrap { position: relative; min-height: 430px; background: repeating-linear-gradient(90deg, #0d111a 0 24px, #101520 24px 25px); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .rack-rails { display: flex; flex-wrap: wrap; gap: 12px; position: relative; z-index: 2; }
+  .module {
+    width: 215px; background: linear-gradient(180deg, #1a2234, #121723);
+    border: 1px solid var(--border); border-top: 4px solid var(--accent);
+    border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+  }
+  .mod-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; }
+  .mod-sub { font-size: 10px; color: var(--muted); }
+  .param-row { display: grid; grid-template-columns: 72px 1fr 44px; align-items: center; gap: 6px; font-size: 11px; }
+  .param-row input[type=range] { padding: 0; width: 100%; accent-color: var(--accent); }
+  .jacks { display: flex; justify-content: space-between; gap: 6px; border-top: 1px solid #242e42; padding-top: 8px; margin-top: auto; }
+  .jack-col { display: flex; flex-direction: column; gap: 4px; }
+  .jack {
+    font-size: 10px; padding: 3px 6px; border-radius: 999px; cursor: pointer;
+    border: 1px solid #3c4d6b; background: #0f1522; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .jack.in::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #38bdf8; }
+  .jack.out::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; }
+  .jack.selected { border-color: #22d3ee; background: #164e63; }
+  .cables-bar { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .cable-pill {
+    font-size: 11px; padding: 4px 8px; border-radius: 999px; background: #162033;
+    border: 1px solid var(--border); display: inline-flex; align-items: center; gap: 6px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  /* Right FM-1 Hardware Panel */
+  aside {
+    background: #101520; border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; padding: 12px; gap: 10px; overflow: auto;
+  }
+  .fm1-chassis {
+    background: linear-gradient(180deg, #1b2231, #131824);
+    border: 2px solid #2d3950; border-radius: 12px; padding: 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  #fm1Screen {
+    width: 240px; height: 240px; border-radius: 8px;
+    border: 2px solid #334155; background: #05070c; image-rendering: pixelated;
+  }
+  .hw-knobs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; }
+  .hw-knob {
+    background: #0d121d; border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px; text-align: center; font-size: 10px;
+  }
+  .hw-knob input { width: 100%; padding: 0; }
+  .keys { display: grid; grid-template-columns: repeat(13, 1fr); gap: 2px; width: 100%; }
+  .key {
+    height: 44px; border-radius: 4px; border: 1px solid #334155; cursor: pointer;
+    font-size: 9px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 3px;
+    user-select: none;
+  }
+  .key.white { background: #e2e8f0; color: #0f172a; }
+  .key.black { background: #1e293b; color: #94a3b8; }
+  .key.active { background: var(--accent); color: #041016; }
+
+  /* Pages & Banks & Code */
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  pre { background: #080b10; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 11px; overflow: auto; max-height: 360px; color: #a5f3fc; }
+  .feed { font-size: 11px; max-height: 150px; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+  .feed-item { background: #141b29; padding: 5px 8px; border-radius: 5px; border-left: 3px solid var(--accent); }
+  .feed-item.agent { border-left-color: #a855f7; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span style="font-size:18px;">🎛️</span>
+    <span>FM-1 MODULAR STUDIO</span>
+    <span class="badge">VCV RACK × SHRUB × FM-1</span>
+    <span id="wsBadge" class="badge">Connecting…</span>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('rack', this)">Modular Rack</button>
+    <button class="tab" onclick="switchTab('pages', this)">FM-1 Pages &amp; Mapping</button>
+    <button class="tab" onclick="switchTab('banks', this)">Banks &amp; Packs</button>
+    <button class="tab" onclick="switchTab('code', this)">Code, Emulator &amp; MIDI</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <div class="main">
+    <!-- TAB 1: MODULAR RACK -->
+    <div id="view-rack" class="view active">
+      <div class="toolbar">
+        <span style="font-size:12px;color:var(--muted);font-weight:600;">Add Module:</span>
+        <select id="addModSelect"></select>
+        <button class="primary" onclick="addSelectedModule()">+ Add to Rack</button>
+        <button onclick="initAudio(); playTestChord()">▶ Audition Chord</button>
+        <button onclick="stopAudio()">■ Stop Audio</button>
+        <span id="patchHint" style="font-size:11px;color:var(--muted);margin-left:auto;">Click an OUT jack, then an IN jack to patch a cable.</span>
+      </div>
+      <div class="rack-wrap" style="margin-top:10px;">
+        <div id="rackRails" class="rack-rails"></div>
+        <div id="cablesBar" class="cables-bar"></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: FM-1 PAGES & HARDWARE MAPPING -->
+    <div id="view-pages" class="view">
+      <div class="toolbar">
+        <span style="font-size:12px;color:var(--muted);font-weight:600;">FM-1 Hardware Pages:</span>
+        <div id="pageBtns" style="display:flex;gap:6px;"></div>
+        <button class="primary" onclick="addNewPage()">+ New Page</button>
+      </div>
+      <div id="pageEditor" class="grid2" style="margin-top:12px;"></div>
+    </div>
+
+    <!-- TAB 3: BANKS & PACKS (SERUM / SHRUB STYLE) -->
+    <div id="view-banks" class="view">
+      <div class="toolbar">
+        <input id="saveBankId" placeholder="pack-id (e.g. acid-rack)" style="width:160px;" />
+        <input id="saveBankName" placeholder="Pack Display Name" style="width:200px;" />
+        <input id="saveBankDesc" placeholder="Short description" style="flex:1;" />
+        <button class="primary" onclick="saveCurrentBank()">💾 Save Current Pack</button>
+      </div>
+      <div id="banksGrid" class="grid2" style="margin-top:12px;"></div>
+    </div>
+
+    <!-- TAB 4: CODEGEN, EMULATOR & MIDI -->
+    <div id="view-code" class="view">
+      <div class="toolbar">
+        <button class="primary" onclick="refreshCode()">↻ Generate Rust &amp; C/C++ Firmware Code</button>
+        <button onclick="runEmulatorCheck()">🧪 Test fm1-emu Linux Emulator</button>
+        <button onclick="connectWebMidi()">🎹 Connect WebMIDI FM-1</button>
+        <span id="midiStatus" class="badge">MIDI: Idle</span>
+      </div>
+      <div id="toolchainBadges" style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;"></div>
+      <div class="grid2">
+        <div class="card">
+          <h4 style="margin:0 0 8px;">Generated C/C++ Firmware Header (<code>generated_fm1_modular.h</code>)</h4>
+          <pre id="codeC">Click "Generate Rust &amp; C/C++ Firmware Code"…</pre>
+        </div>
+        <div class="card">
+          <h4 style="margin:0 0 8px;">Generated Rust DSP Patch (<code>generated_patch.rs</code>)</h4>
+          <pre id="codeRust">Click "Generate Rust &amp; C/C++ Firmware Code"…</pre>
+        </div>
+      </div>
+      <div class="card" style="margin-top:12px;">
+        <h4 style="margin:0 0 8px;">Emulator Output (<code>fm1-emu</code>)</h4>
+        <pre id="emuOut">Click "Test fm1-emu Linux Emulator" to verify headless emulation…</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL: FM-1 240x240 SCREEN + HARDWARE + AGENT CONSOLE -->
+  <aside>
+    <div class="fm1-chassis">
+      <div style="display:flex;justify-content:space-between;width:100%;align-items:center;">
+        <span style="font-size:11px;font-weight:700;color:#94a3b8;">M-VAVE FM-1 • 240×240</span>
+        <span id="activePackBadge" class="badge">Starter</span>
+      </div>
+      <canvas id="fm1Screen" width="240" height="240"></canvas>
+      <div id="hwKnobs" class="hw-knobs"></div>
+      <div style="display:flex;gap:4px;width:100%;justify-content:space-between;">
+        <button style="flex:1;" onclick="stepPage(-1)">◀ PAGE</button>
+        <button style="flex:1;" onclick="stepPage(1)">PAGE ▶</button>
+      </div>
+      <div id="pianoKeys" class="keys"></div>
+    </div>
+
+    <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+      <div style="font-size:12px;font-weight:700;display:flex;justify-content:space-between;">
+        <span>🤖 Agent &amp; Plain-English Console</span>
+        <span class="badge ok">MCP Live</span>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <input id="plainPrompt" placeholder="e.g. load guru-600 brass and add delay" style="flex:1;" onkeydown="if(event.key==='Enter')sendPrompt()" />
+        <button class="primary" onclick="sendPrompt()">Run</button>
+      </div>
+      <div id="eventFeed" class="feed"></div>
+    </div>
+  </aside>
+</div>
+
+<script>
+let STATE = null;
+let WS = null;
+let PENDING_JACK = null;
+let AUDIO_CTX = null;
+let ANALYSER = null;
+let ACTIVE_NODES = [];
+
+const NOTES = [
+  {n:60,l:'C',b:false},{n:61,l:'C#',b:true},{n:62,l:'D',b:false},{n:63,l:'D#',b:true},
+  {n:64,l:'E',b:false},{n:65,l:'F',b:false},{n:66,l:'F#',b:true},{n:67,l:'G',b:false},
+  {n:68,l:'G#',b:true},{n:69,l:'A',b:false},{n:70,l:'A#',b:true},{n:71,l:'B',b:false},{n:72,l:'C5',b:false}
+];
+
+function switchTab(id, btn) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('view-' + id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'code') refreshCode();
+}
+
+function initAudio() {
+  if (!AUDIO_CTX) {
+    AUDIO_CTX = new (window.AudioContext || window.webkitAudioContext)();
+    ANALYSER = AUDIO_CTX.createAnalyser();
+    ANALYSER.fftSize = 256;
+    ANALYSER.connect(AUDIO_CTX.destination);
+  }
+  if (AUDIO_CTX.state === 'suspended') AUDIO_CTX.resume();
+}
+
+function stopAudio() {
+  ACTIVE_NODES.forEach(n => { try { n.stop(); } catch {} try { n.disconnect(); } catch {} });
+  ACTIVE_NODES = [];
+}
+
+function playNote(midi, duration = 0.7) {
+  initAudio();
+  const now = AUDIO_CTX.currentTime;
+  const freq = 440 * Math.pow(2, (midi - 69) / 12);
+  const mods = STATE ? STATE.project.modules : [];
+  const svf = mods.find(m => m.type === 'zdf_svf' || m.type === 'moog_ladder');
+  const adsr = mods.find(m => m.type === 'adsr_env');
+  const dly = mods.find(m => m.type === 'tape_delay');
+  const vco = mods.find(m => m.type === 'vco_polyblep' || m.type === 'prophet600_dual' || m.type === 'shrub_wavetable');
+
+  const osc1 = AUDIO_CTX.createOscillator();
+  const osc2 = AUDIO_CTX.createOscillator();
+  const morph = vco?.params?.morph ?? vco?.params?.wt_pos ?? 0.66;
+  osc1.type = morph < 0.25 ? 'sine' : morph < 0.5 ? 'triangle' : morph < 0.8 ? 'sawtooth' : 'square';
+  osc2.type = 'sawtooth';
+  osc1.frequency.setValueAtTime(freq, now);
+  osc2.frequency.setValueAtTime(freq * (1 + ((vco?.params?.detune ?? 0.08) * 0.015 + (vco?.params?.unison ?? 0.1) * 0.01)), now);
+
+  const filter = AUDIO_CTX.createBiquadFilter();
+  filter.type = (svf?.params?.mode === 1) ? 'bandpass' : (svf?.params?.mode === 2) ? 'highpass' : 'lowpass';
+  const baseCut = Math.max(80, Math.min(14000, svf?.params?.cutoff ?? 1800));
+  filter.frequency.setValueAtTime(Math.min(15000, baseCut * 2.2), now);
+  filter.frequency.exponentialRampToValueAtTime(baseCut, now + (adsr?.params?.decay ?? 0.28));
+  filter.Q.setValueAtTime(1 + (svf?.params?.resonance ?? 0.38) * 14, now);
+
+  const gain = AUDIO_CTX.createGain();
+  const atk = Math.max(0.005, adsr?.params?.attack ?? 0.01);
+  const sus = Math.max(0.05, adsr?.params?.sustain ?? 0.6);
+  const rel = Math.max(0.05, adsr?.params?.release ?? 0.35);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(0.22, now + atk);
+  gain.gain.linearRampToValueAtTime(0.22 * sus, now + atk + (adsr?.params?.decay ?? 0.25));
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration + rel);
+
+  osc1.connect(filter);
+  osc2.connect(filter);
+  filter.connect(gain);
+  gain.connect(ANALYSER);
+
+  if (dly) {
+    const delayNode = AUDIO_CTX.createDelay(1.5);
+    delayNode.delayTime.value = Math.min(1.2, (dly.params.time_ms ?? 280) / 1000);
+    const fb = AUDIO_CTX.createGain();
+    fb.gain.value = Math.min(0.8, dly.params.feedback ?? 0.4);
+    const wet = AUDIO_CTX.createGain();
+    wet.gain.value = dly.params.mix ?? 0.28;
+    gain.connect(delayNode);
+    delayNode.connect(fb);
+    fb.connect(delayNode);
+    delayNode.connect(wet);
+    wet.connect(ANALYSER);
+  }
+
+  osc1.start(now); osc2.start(now);
+  osc1.stop(now + duration + rel + 0.05);
+  osc2.stop(now + duration + rel + 0.05);
+  ACTIVE_NODES.push(osc1, osc2);
+  if (WS && WS.readyState === 1) WS.send(JSON.stringify({type: 'note', midi}));
+}
+
+function playTestChord() {
+  [60, 64, 67, 71].forEach((n, i) => setTimeout(() => playNote(n, 0.9), i * 65));
+}
+
+async function api(path, method = 'GET', body = null) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body !== null) opts.body = JSON.stringify(body);
+  const res = await fetch(path, opts);
+  const ct = res.headers.get('content-type') || '';
+  return ct.includes('application/json') ? res.json() : res.text();
+}
+
+function connectWS() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  WS = new WebSocket(`${proto}://${location.host}/ws`);
+  WS.onopen = () => {
+    const b = document.getElementById('wsBadge');
+    b.textContent = 'Live Sync'; b.className = 'badge ok';
+  };
+  WS.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.data) { STATE = msg.data; renderAll(); }
+  };
+  WS.onclose = () => {
+    const b = document.getElementById('wsBadge');
+    b.textContent = 'Reconnecting…'; b.className = 'badge';
+    setTimeout(connectWS, 1500);
+  };
+}
+
+function renderAll() {
+  if (!STATE) return;
+  document.getElementById('activePackBadge').textContent = STATE.project.name.slice(0, 18);
+
+  // Module dropdown
+  const sel = document.getElementById('addModSelect');
+  if (!sel.options.length) {
+    Object.entries(STATE.catalog).forEach(([k, v]) => {
+      const o = document.createElement('option');
+      o.value = k; o.textContent = `[${v.category}] ${v.name}`;
+      sel.appendChild(o);
+    });
+  }
+
+  // Rack modules
+  const rails = document.getElementById('rackRails');
+  rails.innerHTML = '';
+  STATE.project.modules.forEach(mod => {
+    const spec = STATE.catalog[mod.type] || { inputs: ['IN'], outputs: ['OUT'], param_ranges: {} };
+    const el = document.createElement('div');
+    el.className = 'module';
+    el.style.borderTopColor = mod.color || spec.color || '#06b6d4';
+    let paramsHtml = '';
+    Object.entries(mod.params || {}).forEach(([pk, pv]) => {
+      const [mn, mx] = (spec.param_ranges && spec.param_ranges[pk]) || [0, 1];
+      const step = (mx - mn) > 10 ? 1 : 0.01;
+      paramsHtml += `
+        <div class="param-row">
+          <span style="color:var(--muted);text-transform:uppercase;">${pk}</span>
+          <input type="range" min="${mn}" max="${mx}" step="${step}" value="${pv}"
+            onchange="setParam('${mod.id}','${pk}',parseFloat(this.value))" />
+          <span style="text-align:right;">${Number(pv).toFixed(step >= 1 ? 0 : 2)}</span>
+        </div>`;
+    });
+    const ins = (spec.inputs || []).map(p =>
+      `<span class="jack in" onclick="clickJack('${mod.id}','${p}','in')">${p}</span>`).join('');
+    const outs = (spec.outputs || []).map(p =>
+      `<span class="jack out ${PENDING_JACK && PENDING_JACK.mod===mod.id && PENDING_JACK.port===p ? 'selected':''}"
+        onclick="clickJack('${mod.id}','${p}','out')">${p}</span>`).join('');
+    el.innerHTML = `
+      <div class="mod-head">
+        <span>${mod.label}</span>
+        <button class="danger" style="padding:2px 6px;font-size:10px;" onclick="removeModule('${mod.id}')">×</button>
+      </div>
+      <div class="mod-sub">${mod.type} • ${mod.hp || 10}HP</div>
+      ${paramsHtml}
+      <div class="jacks">
+        <div class="jack-col">${ins}</div>
+        <div class="jack-col" style="align-items:flex-end;">${outs}</div>
+      </div>`;
+    rails.appendChild(el);
+  });
+
+  // Cables
+  const cbar = document.getElementById('cablesBar');
+  cbar.innerHTML = (STATE.project.cables || []).map(c => `
+    <span class="cable-pill">
+      <span class="dot" style="background:${c.color || '#38bdf8'}"></span>
+      ${c.from_module}.${c.from_port} → ${c.to_module}.${c.to_port}
+      <button style="padding:0 5px;font-size:10px;" onclick="disconnectCable('${c.id}')">×</button>
+    </span>`).join('');
+
+  // Pages
+  const pBtns = document.getElementById('pageBtns');
+  pBtns.innerHTML = (STATE.project.pages || []).map((p, idx) =>
+    `<button class="${idx === STATE.active_page_index ? 'primary' : ''}" onclick="selectPage(${idx})">${idx+1}. ${p.name}</button>`
+  ).join('');
+  renderPageEditor();
+  renderHwKnobs();
+  renderBanks();
+  renderEvents();
+  renderToolchain();
+}
+
+function renderPageEditor() {
+  const ed = document.getElementById('pageEditor');
+  const pg = (STATE.project.pages || [])[STATE.active_page_index];
+  if (!pg) { ed.innerHTML = '<div class="card">No pages yet. Click "+ New Page".</div>'; return; }
+  const kRows = ['K1','K2','K3','K4'].map(k => {
+    const map = (pg.knobs && pg.knobs[k]) || { module: '', param: '', label: k };
+    return `<div style="display:grid;grid-template-columns:34px 1fr 1fr 1fr;gap:6px;margin-bottom:6px;align-items:center;">
+      <strong>${k}</strong>
+      <input value="${map.label || ''}" id="pg_${k}_lbl" placeholder="Screen Label" />
+      <input value="${map.module || ''}" id="pg_${k}_mod" placeholder="module_id" />
+      <input value="${map.param || ''}" id="pg_${k}_prm" placeholder="param" />
+    </div>`;
+  }).join('');
+  const bRows = ['ENV','MOD','FX','PLAY','REC','SAVE'].map(b =>
+    `<div style="display:grid;grid-template-columns:56px 1fr;gap:6px;margin-bottom:6px;align-items:center;">
+      <strong>${b}</strong>
+      <input value="${(pg.buttons && pg.buttons[b]) || ''}" id="pg_btn_${b}" placeholder="Action description" />
+    </div>`).join('');
+  ed.innerHTML = `
+    <div class="card">
+      <h4 style="margin:0 0 10px;">Page Settings &amp; K1–K4 Encoders</h4>
+      <div style="display:flex;gap:6px;margin-bottom:10px;">
+        <input id="pg_name" value="${pg.name}" style="flex:1;" />
+        <input id="pg_accent" value="${pg.accent || '#06b6d4'}" style="width:90px;" />
+      </div>
+      ${kRows}
+      <button class="primary" onclick="saveCurrentPage()">Apply Page &amp; Knob Map</button>
+    </div>
+    <div class="card">
+      <h4 style="margin:0 0 10px;">FM-1 Physical Button Mappings</h4>
+      ${bRows}
+      <button class="primary" onclick="saveCurrentPage()">Apply Button Map</button>
+    </div>`;
+}
+
+function renderHwKnobs() {
+  const box = document.getElementById('hwKnobs');
+  const pg = (STATE.project.pages || [])[STATE.active_page_index];
+  box.innerHTML = ['K1','K2','K3','K4'].map(k => {
+    const map = pg?.knobs?.[k];
+    const mod = map && STATE.project.modules.find(m => m.id === map.module);
+    const spec = mod && STATE.catalog[mod.type];
+    const val = mod?.params?.[map?.param] ?? 0.5;
+    const [mn, mx] = spec?.param_ranges?.[map?.param] || [0, 1];
+    const step = (mx - mn) > 10 ? 1 : 0.01;
+    return `<div class="hw-knob">
+      <div style="color:var(--accent);font-weight:700;">${k}</div>
+      <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${map?.label || '—'}</div>
+      <input type="range" min="${mn}" max="${mx}" step="${step}" value="${val}"
+        ${mod ? `onchange="setParam('${mod.id}','${map.param}',parseFloat(this.value))"` : 'disabled'} />
+    </div>`;
+  }).join('');
+}
+
+function renderBanks() {
+  const g = document.getElementById('banksGrid');
+  g.innerHTML = (STATE.banks || []).map(b => `
+    <div class="card" style="border-color:${b.id === STATE.active_bank_id ? 'var(--accent)' : 'var(--border)'}">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>${b.name}</strong>
+        <span class="badge">${b.category}</span>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin:8px 0;">${b.description}</p>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">${b.module_count} modules • ${b.page_count} FM-1 pages</div>
+      <button class="primary" onclick="loadBank('${b.id}')">Load Bank Pack</button>
+    </div>`).join('');
+}
+
+function renderEvents() {
+  const f = document.getElementById('eventFeed');
+  f.innerHTML = (STATE.events || []).slice().reverse().map(e =>
+    `<div class="feed-item ${e.actor.includes('agent') ? 'agent' : ''}">
+      <strong>[${e.actor}]</strong> ${e.action}: ${e.detail}
+    </div>`).join('') || '<div class="feed-item">Ready — edit manually or connect Antigravity / Colab MCP.</div>';
+}
+
+function renderToolchain() {
+  const tc = STATE.toolchain || {};
+  const el = document.getElementById('toolchainBadges');
+  const items = [
+    ['fm1-emu', tc.fm1_emu_ready],
+    ['JieLi pi32v2 clang', tc.jieli_toolchain_ready],
+    ['AC791N SDK', tc.ac79_sdk_ready],
+    ['VCV Rack 2 SDK', tc.vcv_rack_sdk_ready],
+    ['Colab CLI', tc.colab_cli_ready],
+    ['Antigravity CLI (agy)', tc.agy_cli_ready],
+    ['GitKraken CLI (gk)', tc.gitkraken_cli_ready],
+  ];
+  el.innerHTML = items.map(([k, ok]) =>
+    `<span class="badge ${ok ? 'ok' : ''}">${ok ? '✓' : '○'} ${k}</span>`).join('');
+}
+
+// Actions
+async function addSelectedModule() {
+  const type = document.getElementById('addModSelect').value;
+  await api('/api/modules/add', 'POST', { type, actor: 'user' });
+}
+async function removeModule(id) { await api(`/api/modules/${id}?actor=user`, 'DELETE'); }
+async function setParam(module_id, param, value) {
+  await api('/api/params/set', 'POST', { module_id, param, value, actor: 'user' });
+}
+async function clickJack(mod, port, dir) {
+  if (dir === 'out') {
+    PENDING_JACK = { mod, port };
+    document.getElementById('patchHint').textContent = `Patching from ${mod}.${port} → click an IN jack…`;
+    renderAll();
+  } else if (dir === 'in' && PENDING_JACK) {
+    const colors = ['#38bdf8','#34d399','#fbbf24','#c084fc','#f472b6','#fb7185'];
+    const color = colors[Math.floor(Math.random() * colors.length)];
+    await api('/api/cables/connect', 'POST', {
+      from_module: PENDING_JACK.mod, from_port: PENDING_JACK.port,
+      to_module: mod, to_port: port, color, actor: 'user'
+    });
+    PENDING_JACK = null;
+    document.getElementById('patchHint').textContent = 'Patched! Click OUT then IN for another cable.';
+  }
+}
+async function disconnectCable(id) { await api(`/api/cables/${id}?actor=user`, 'DELETE'); }
+async function selectPage(idx) { await api(`/api/pages/select/${idx}?actor=user`, 'POST'); }
+async function stepPage(delta) {
+  if (!STATE || !STATE.project.pages.length) return;
+  const n = (STATE.active_page_index + delta + STATE.project.pages.length) % STATE.project.pages.length;
+  await selectPage(n);
+}
+async function addNewPage() {
+  const idx = STATE.project.pages.length;
+  await api('/api/pages/update', 'POST', { page_index: idx, name: `PAGE ${idx + 1}`, accent: '#38bdf8', actor: 'user' });
+}
+async function saveCurrentPage() {
+  const knobs = {};
+  ['K1','K2','K3','K4'].forEach(k => {
+    knobs[k] = {
+      label: document.getElementById(`pg_${k}_lbl`).value,
+      module: document.getElementById(`pg_${k}_mod`).value,
+      param: document.getElementById(`pg_${k}_prm`).value,
+    };
+  });
+  const buttons = {};
+  ['ENV','MOD','FX','PLAY','REC','SAVE'].forEach(b => {
+    buttons[b] = document.getElementById(`pg_btn_${b}`).value;
+  });
+  await api('/api/pages/update', 'POST', {
+    page_index: STATE.active_page_index,
+    name: document.getElementById('pg_name').value,
+    accent: document.getElementById('pg_accent').value,
+    knobs, buttons, actor: 'user'
+  });
+}
+async function loadBank(id) { await api(`/api/banks/${id}/load?actor=user`, 'POST'); }
+async function saveCurrentBank() {
+  const id = document.getElementById('saveBankId').value || 'custom-pack';
+  const name = document.getElementById('saveBankName').value || id;
+  const description = document.getElementById('saveBankDesc').value || 'Custom FM-1 modular pack';
+  await api('/api/banks/save', 'POST', { id, name, description, actor: 'user' });
+}
+async function sendPrompt() {
+  const inp = document.getElementById('plainPrompt');
+  const prompt = inp.value.trim();
+  if (!prompt) return;
+  inp.value = '';
+  await api('/api/agent/command', 'POST', { prompt, actor: 'user-nlp' });
+}
+async function refreshCode() {
+  document.getElementById('codeC').textContent = await api('/api/export/c');
+  document.getElementById('codeRust').textContent = await api('/api/export/rust');
+}
+async function runEmulatorCheck() {
+  const res = await api('/api/emulate', 'POST', { seconds: 1.0 });
+  document.getElementById('emuOut').textContent = JSON.stringify(res, null, 2);
+}
+async function connectWebMidi() {
+  const badge = document.getElementById('midiStatus');
+  if (!navigator.requestMIDIAccess) { badge.textContent = 'WebMIDI not supported in this browser'; return; }
+  try {
+    const access = await navigator.requestMIDIAccess({ sysex: true });
+    let count = 0;
+    for (const input of access.inputs.values()) {
+      count++;
+      input.onmidimessage = (m) => {
+        const [st, d1, d2] = m.data;
+        if ((st & 0xf0) === 0x90 && d2 > 0) playNote(d1, 0.5);
+      };
+    }
+    badge.textContent = `MIDI: ${count} port(s) live`;
+    badge.className = 'badge ok';
+  } catch (e) {
+    badge.textContent = 'MIDI denied: ' + e.message;
+  }
+}
+
+// Build clickable FM-1 mini piano
+const keysEl = document.getElementById('pianoKeys');
+NOTES.forEach(k => {
+  const b = document.createElement('div');
+  b.className = 'key ' + (k.b ? 'black' : 'white');
+  b.textContent = k.l;
+  b.onmousedown = () => { b.classList.add('active'); playNote(k.n, 0.65); };
+  b.onmouseup = b.onmouseleave = () => b.classList.remove('active');
+  keysEl.appendChild(b);
+});
+
+// Live 240x240 FM-1 TFT Display Renderer
+function drawFm1Screen() {
+  const canvas = document.getElementById('fm1Screen');
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#070a12';
+  ctx.fillRect(0, 0, 240, 240);
+
+  const pg = STATE?.project?.pages?.[STATE.active_page_index];
+  const accent = pg?.accent || '#06b6d4';
+
+  // Top bar
+  ctx.fillStyle = accent;
+  ctx.fillRect(0, 0, 240, 28);
+  ctx.fillStyle = '#041016';
+  ctx.font = 'bold 13px monospace';
+  ctx.fillText(`FM-1 MOD | ${pg ? pg.name : 'RACK'}`, 8, 19);
+
+  // Pack title + module count
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '11px monospace';
+  const title = STATE ? STATE.project.name.slice(0, 26) : 'Loading…';
+  ctx.fillText(title, 8, 46);
+  ctx.fillStyle = '#64748b';
+  ctx.fillText(`MODS:${STATE?.project?.modules?.length ?? 0}  CBL:${STATE?.project?.cables?.length ?? 0}  BPM:${STATE?.project?.bpm ?? 120}`, 8, 62);
+
+  // Oscilloscope box
+  ctx.strokeStyle = '#1e293b';
+  ctx.strokeRect(8, 72, 224, 74);
+  ctx.beginPath();
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 2;
+  if (ANALYSER) {
+    const buf = new Uint8Array(ANALYSER.frequencyBinCount);
+    ANALYSER.getByteTimeDomainData(buf);
+    for (let i = 0; i < buf.length; i++) {
+      const x = 10 + (i / buf.length) * 220;
+      const y = 109 + ((buf[i] - 128) / 128) * 30;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+  } else {
+    const t = Date.now() * 0.004;
+    for (let x = 0; x <= 220; x += 4) {
+      const y = 109 + Math.sin(x * 0.09 + t) * 18 * Math.cos(x * 0.02);
+      if (x === 0) ctx.moveTo(10 + x, y); else ctx.lineTo(10 + x, y);
+    }
+  }
+  ctx.stroke();
+
+  // Bottom K1-K4 bar meters
+  ['K1','K2','K3','K4'].forEach((k, i) => {
+    const x = 8 + i * 57;
+    const map = pg?.knobs?.[k];
+    const mod = map && STATE?.project?.modules?.find(m => m.id === map.module);
+    const spec = mod && STATE?.catalog?.[mod.type];
+    const val = mod?.params?.[map?.param] ?? 0;
+    const [mn, mx] = spec?.param_ranges?.[map?.param] || [0, 1];
+    const norm = Math.max(0, Math.min(1, (val - mn) / (mx - mn || 1)));
+
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(x, 156, 52, 74);
+    ctx.fillStyle = accent;
+    ctx.fillRect(x + 6, 210 - norm * 38, 40, norm * 38);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 10px monospace';
+    ctx.fillText(k, x + 6, 169);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '9px monospace';
+    ctx.fillText((map?.label || '---').slice(0, 7), x + 4, 224);
+  });
+
+  requestAnimationFrame(drawFm1Screen);
+}
+
+connectWS();
+drawFm1Screen();
+</script>
+</body>
+</html>

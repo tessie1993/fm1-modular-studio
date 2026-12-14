@@ -1,0 +1,30 @@
+# Upstream third-party clones (hydrated reproducibly by scripts/fetch-vendor.sh and env-setup.sh)
+vendor/
+!vendor/MANIFEST.json
+
+# Build artifacts
+target/
+build/
+cpp/fm1-modules/build/
+studio/dist/
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+*.wasm
+*.elf
+*.bin
+*.fwsc
+
+# Python / Node
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+
+# Local secrets & logs
+.env
+.env.local
+*.log
+.DS_Store

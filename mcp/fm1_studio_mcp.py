@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""
+FM-1 Modular Studio MCP Server (Model Context Protocol)
+
+Lets Antigravity, Colab CLI, and any MCP-capable AI agent:
+  - SEE the live state of the FM-1 Modular Studio web editor (modules, cables, pages,
+    knobs, button mappings, active bank, 240x240 FM-1 screen state, and recent events)
+  - CONTROL the editor in real time (add/remove/swap VCV/Shrub/Guru-600 modules,
+    connect patch cables, turn parameters, design FM-1 pages & button mappings,
+    load/save Serum-style banks, generate Rust/C++ firmware code, and run fm1-emu)
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from typing import Any
+
+import httpx
+from mcp.server.fastmcp import FastMCP
+
+STUDIO_URL = os.environ.get("FM1_STUDIO_URL", "http://127.0.0.1:8765").rstrip("/")
+TIMEOUT = float(os.environ.get("FM1_STUDIO_TIMEOUT", "15"))
+
+mcp = FastMCP("fm1-modular-studio")
+
+
+def _req(method: str, path: str, payload: dict[str, Any] | None = None) -> Any:
+    url = f"{STUDIO_URL}{path}"
+    with httpx.Client(timeout=TIMEOUT) as client:
+        resp = client.request(method, url, json=payload)
+        resp.raise_for_status()
+        ct = resp.headers.get("content-type", "")
+        if "application/json" in ct:
+            return resp.json()
+        return resp.text
+
+
+@mcp.tool()
+def studio_get_state() -> str:
+    """Inspect the full live state of FM-1 Modular Studio (rack modules, cables, FM-1 pages, knob/button mappings, active bank, toolchain status, and recent events)."""
+    return json.dumps(_req("GET", "/api/state"), indent=2)
+
+
+@mcp.tool()
+def studio_list_module_catalog() -> str:
+    """List all available modular synth components (VCV PolyBLEP VCO, Shrub Wavetable, Guru-600 Prophet Dual Osc, Mutable Braids, ZDF SVF, Moog Ladder, ADSR, LFO, Tape Delay, Drive/Crush) with their ports and Rust/C++ source paths."""
+    return json.dumps(_req("GET", "/api/catalog"), indent=2)
+
+
+@mcp.tool()
+def studio_add_module(module_type: str, label: str = "") -> str:
+    """Add a modular synth component to the live FM-1 rack. Supported types: vco_polyblep, shrub_wavetable, prophet600_dual, mutable_braids, zdf_svf, moog_ladder, adsr_env, lfo_mod, tape_delay, fx_drive_crush."""
+    payload = {"type": module_type, "label": label or None, "actor": "agent-mcp"}
+    return json.dumps(_req("POST", "/api/modules/add", payload), indent=2)
+
+
+@mcp.tool()
+def studio_remove_module(module_id: str) -> str:
+    """Remove a module and its connected patch cables from the live rack."""
+    return json.dumps(_req("DELETE", f"/api/modules/{module_id}?actor=agent-mcp"), indent=2)
+
+
+@mcp.tool()
+def studio_set_param(module_id: str, param: str, value: float) -> str:
+    """Set a parameter value on a module in the live rack (e.g., cutoff, resonance, morph, wt_pos, warp, drive)."""
+    payload = {"module_id": module_id, "param": param, "value": value, "actor": "agent-mcp"}
+    return json.dumps(_req("POST", "/api/params/set", payload), indent=2)
+
+
+@mcp.tool()
+def studio_connect_cable(from_module: str, from_port: str, to_module: str, to_port: str, color: str = "#38bdf8") -> str:
+    """Patch a CV or audio cable between two modules in the live rack."""
+    payload = {
+        "from_module": from_module,
+        "from_port": from_port,
+        "to_module": to_module,
+        "to_port": to_port,
+        "color": color,
+        "actor": "agent-mcp",
+    }
+    return json.dumps(_req("POST", "/api/cables/connect", payload), indent=2)
+
+
+@mcp.tool()
+def studio_configure_page(
+    page_index: int,
+    name: str,
+    knobs_json: str = "",
+    buttons_json: str = "",
+    accent: str = "#06b6d4",
+) -> str:
+    """Create or update an FM-1 hardware Page (K1-K4 knob assignments and hardware button mappings). knobs_json and buttons_json are optional JSON objects."""
+    payload: dict[str, Any] = {
+        "page_index": page_index,
+        "name": name,
+        "accent": accent,
+        "actor": "agent-mcp",
+    }
+    if knobs_json:
+        payload["knobs"] = json.loads(knobs_json)
+    if buttons_json:
+        payload["buttons"] = json.loads(buttons_json)
+    return json.dumps(_req("POST", "/api/pages/update", payload), indent=2)
+
+
+@mcp.tool()
+def studio_load_bank(bank_id: str) -> str:
+    """Load a complete Serum/Shrub-style FM-1 firmware bank pack (modules, cables, pages, knob/button mappings)."""
+    return json.dumps(_req("POST", f"/api/banks/{bank_id}/load?actor=agent-mcp"), indent=2)
+
+
+@mcp.tool()
+def studio_save_bank(bank_id: str, name: str, category: str = "Custom", description: str = "") -> str:
+    """Save the current modular rack, pages, and button mappings as a reusable .fm1pack.json bank."""
+    payload = {
+        "id": bank_id,
+        "name": name,
+        "category": category,
+        "description": description,
+        "actor": "agent-mcp",
+    }
+    return json.dumps(_req("POST", "/api/banks/save", payload), indent=2)
+
+
+@mcp.tool()
+def studio_export_firmware_code(language: str = "both") -> str:
+    """Generate Rust and/or C/C++ firmware patch & hardware page header files from the current live rack."""
+    out: dict[str, str] = {}
+    if language in ("c", "cpp", "both"):
+        out["c_header"] = _req("GET", "/api/export/c")
+    if language in ("rust", "rs", "both"):
+        out["rust_patch"] = _req("GET", "/api/export/rust")
+    return json.dumps(out, indent=2)
+
+
+@mcp.tool()
+def studio_run_emulator(firmware_path: str = "", seconds: float = 1.5) -> str:
+    """Run the Linux fm1-emu emulator headlessly to verify a compiled .fwsc/.elf firmware or check emulator version."""
+    payload = {"firmware_path": firmware_path or None, "seconds": seconds}
+    return json.dumps(_req("POST", "/api/emulate", payload), indent=2)
+
+
+if __name__ == "__main__":
+    mcp.run()

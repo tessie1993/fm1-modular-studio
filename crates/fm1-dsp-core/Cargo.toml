@@ -1,0 +1,18 @@
+[package]
+name = "fm1-dsp-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "VCV Rack-inspired modular synth DSP engine in Rust for M-VAVE FM-1, WebAssembly, and native simulation"
+
+[lib]
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[dependencies]
+libm = "0.2"
+biquad = { version = "0.4", default-features = false }
+
+[dev-dependencies]
+# Host-side reference DSP & analysis
+fundsp = "0.20"
+dasp = { version = "0.11", features = ["signal", "ring_buffer", "interpolate"] }
