@@ -157,15 +157,15 @@
     "semantic_hash": ""
   },
   "GEMINI.md": {
-    "mtime": 1797217586.5162358,
-    "seen": 1797217876.8731759,
-    "ast_hash": "5c50cfad68025c67530c3c69dbd26866",
+    "mtime": 1797219844.0040941,
+    "seen": 1797219890.0559247,
+    "ast_hash": "88ca30fed1f7cab00d5769b73ad3fb93",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797217638.9131095,
-    "seen": 1797217876.8731778,
-    "ast_hash": "08d29657f18d4ae447f6ddb18558f3f2",
+    "mtime": 1797219821.2458854,
+    "seen": 1797219890.0559278,
+    "ast_hash": "fe3ca9712f979ec93cd8d162cd206431",
     "semantic_hash": ""
   },
   "cpp/fm1-modules/CMakeLists.txt": {
@@ -187,9 +187,9 @@
     "semantic_hash": ""
   },
   "studio/static/index.html": {
-    "mtime": 1797217425.1210597,
-    "seen": 1797217876.8731866,
-    "ast_hash": "bf3466ff6b89bdb143ef5c6d0b993fd4",
+    "mtime": 1797219666.5274148,
+    "seen": 1797219890.0559378,
+    "ast_hash": "ede78730e899d9e91d7657f87daca05a",
     "semantic_hash": ""
   },
   "scripts/colab_suite.py": {

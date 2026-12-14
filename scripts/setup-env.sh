@@ -155,7 +155,7 @@ if [ ! -f "$ROOT/build/FM1_MODULAR_RACK.fwsc" ] && [ -f "$ROOT/firmware/build_fm
   python3 "$ROOT/firmware/build_fm1_modular_rack.py" >/dev/null || true
 fi
 
-# 13. Graphify CLI + MCP server (knowledge graph navigation for Antigravity)
+# 13. Graphify CLI + MCP server & full Antigravity MCP config sync
 if ! command -v graphify-mcp >/dev/null 2>&1; then
   uv tool install --with mcp graphifyy >/dev/null 2>&1 || python3 -m pip install -q --upgrade graphifyy mcp || true
 fi
@@ -163,22 +163,31 @@ if command -v graphify >/dev/null 2>&1; then
   if [ ! -f "$ROOT/graphify-out/graph.json" ]; then
     (cd "$ROOT" && graphify extract . --code-only --cargo --global --as fm1-modular-studio >/dev/null 2>&1 || true)
   fi
-  mkdir -p "$HOME/.gemini/antigravity"
-  python3 - "$HOME/.gemini/antigravity/mcp_config.json" "$HOME/.local/bin/graphify-mcp" "$ROOT" <<'PY'
+  if [ -d "$ROOT/.git" ] && [ ! -f "$ROOT/.git/hooks/post-commit" ]; then
+    (cd "$ROOT" && graphify hook install >/dev/null 2>&1 || true)
+  fi
+fi
+mkdir -p "$HOME/.gemini/antigravity" "$HOME/.gemini/antigravity-cli"
+if [ -f "$ROOT/.agents/mcp_config.json" ]; then
+  python3 - "$ROOT" "$ROOT/.agents/mcp_config.json" "$HOME/.gemini/antigravity/mcp_config.json" "$HOME/.gemini/antigravity-cli/mcp_config.json" <<'PY'
 import json, sys
 from pathlib import Path
-cfg_path, gbin, root = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
-data = json.loads(cfg_path.read_text(encoding="utf-8")) if cfg_path.exists() else {}
-servers = data.setdefault("mcpServers", {})
-servers["graphify"] = {"command": gbin, "args": [str(root / "graphify-out" / "graph.json")]}
-servers["context7"] = {"command": "npx", "args": ["-y", "@upstash/context7-mcp@latest"]}
-servers["colab-mcp"] = {"command": "uvx", "args": ["git+https://github.com/googlecolab/colab-mcp"], "timeout": 30000}
-servers["fm1-modular-studio"] = {
-    "command": "python3",
-    "args": [str(root / "mcp" / "fm1_studio_mcp.py")],
-    "env": {"FM1_STUDIO_URL": "http://127.0.0.1:8765", "FM1_STUDIO_TIMEOUT": "120"},
-}
-cfg_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+root = Path(sys.argv[1])
+src = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8")).get("mcpServers", {})
+resolved = {}
+for name, entry in src.items():
+    item = dict(entry)
+    if "args" in item:
+        item["args"] = [
+            str(root / a) if (isinstance(a, str) and not a.startswith(("/", "-", "http", "@", "git+")) and (root / a).exists()) else a
+            for a in item["args"]
+        ]
+    resolved[name] = item
+for dst_str in sys.argv[3:]:
+    dst = Path(dst_str)
+    existing = json.loads(dst.read_text(encoding="utf-8")) if dst.exists() else {}
+    existing.setdefault("mcpServers", {}).update(resolved)
+    dst.write_text(json.dumps(existing, indent=2) + "\n", encoding="utf-8")
 PY
 fi
 
