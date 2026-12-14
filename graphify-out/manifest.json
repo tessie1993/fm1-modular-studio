@@ -115,10 +115,10 @@
     "semantic_hash": "2768e9b891d2dcf0f62675738ef0d3dc"
   },
   "scripts/setup-env.sh": {
-    "mtime": 1797219843.6840627,
-    "seen": 1797219887.5062652,
-    "ast_hash": "745aa8238fce25701d5df070df2afea9",
-    "semantic_hash": "745aa8238fce25701d5df070df2afea9"
+    "mtime": 1797220588.876176,
+    "seen": 1797220606.1701772,
+    "ast_hash": "f8ba68ce8518633e5d5eb1670477e4b2",
+    "semantic_hash": ""
   },
   "scripts/start-studio.sh": {
     "mtime": 1797210201.6883104,
@@ -197,5 +197,11 @@
     "seen": 1797219887.5056353,
     "ast_hash": "b6c1174c62a4b30a825c4c24ee529063",
     "semantic_hash": "b6c1174c62a4b30a825c4c24ee529063"
+  },
+  ".agents/skills/graphify-fm1-studio/SKILL.md": {
+    "mtime": 1797220149.2788568,
+    "seen": 1797220185.9452567,
+    "ast_hash": "1f96b8103162eb068962607e0ad12a9c",
+    "semantic_hash": ""
   }
 }

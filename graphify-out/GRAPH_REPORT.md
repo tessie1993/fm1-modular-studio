@@ -1,7 +1,9 @@
 # Graph Report - fm1-modular-studio  (2026-12-14)
 
 ## Corpus Check
-- cluster-only mode — file stats not available
+- 24 files · ~32,123 words
+- Verdict: corpus is large enough that graph structure adds value.
+- Unclassified: 5 file(s) not represented in the graph (top: (none) 3, .example 1, .ipynb 1)
 
 ## Summary
 - 356 nodes · 750 edges · 21 communities (17 shown, 4 thin omitted)
@@ -9,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a6b1f210`
+- Built from commit: `fccc5cb2`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -55,10 +57,10 @@
   cpp/fm1-modules/src/test_rack.cpp → cpp/fm1-modules/include/fm1_module_api.hpp
 - `DualSyncOscModule::process()` --references--> `ProcessArgs`  [EXTRACTED]
   cpp/fm1-modules/src/modular_rack.cpp → cpp/fm1-modules/include/fm1_module_api.hpp
-- `StereoTapeDelayModule::process()` --references--> `ProcessArgs`  [EXTRACTED]
-  cpp/fm1-modules/src/modular_rack.cpp → cpp/fm1-modules/include/fm1_module_api.hpp
 - `setup-env.sh script` --calls--> `fetch-vendor.sh script`  [EXTRACTED]
   scripts/setup-env.sh → scripts/fetch-vendor.sh
+- `StereoTapeDelayModule::process()` --references--> `ProcessArgs`  [EXTRACTED]
+  cpp/fm1-modules/src/modular_rack.cpp → cpp/fm1-modules/include/fm1_module_api.hpp
 
 ## Import Cycles
 - None detected.
@@ -134,7 +136,7 @@ Cohesion: 0.50
 Nodes (3): FM1_STUDIO_HOST, FM1_STUDIO_PORT, start-studio.sh script
 
 ## Knowledge Gaps
-- **40 isolated node(s):** `AdsrEnv`, `DualSyncOsc`, `FxDriveCrush`, `FxTapeDelay`, `Ladder24dB` (+35 more)
+- **40 isolated node(s):** `PATH`, `FM1_STUDIO_HOST`, `FM1_STUDIO_PORT`, `AdsrEnv`, `DualSyncOsc` (+35 more)
   These have ≤1 connection - possible missing edges. (Counts symbols only; 134 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **4 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -145,7 +147,7 @@ _Questions this graph is uniquely positioned to answer:_
   _High betweenness centrality (0.016) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `api_plain_english_command()` (e.g. with `.broadcast()` and `.record_event()`) actually correct?**
   _`api_plain_english_command()` has 3 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `AdsrEnv`, `DualSyncOsc`, `FxDriveCrush` to the rest of the system?**
+- **What connects `PATH`, `FM1_STUDIO_HOST`, `FM1_STUDIO_PORT` to the rest of the system?**
   _40 weakly-connected nodes found - possible missing edges._
 - **Should `server.py` be split into smaller, more focused modules?**
   _Cohesion score 0.083710407239819 - nodes in this community are weakly interconnected._
