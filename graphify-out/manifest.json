@@ -143,5 +143,59 @@
     "seen": 1797217543.1962526,
     "ast_hash": "a9bdeb270bb746c307969a501efd2cd9",
     "semantic_hash": "a9bdeb270bb746c307969a501efd2cd9"
+  },
+  ".agents/skills/fm1-modular-dev/SKILL.md": {
+    "mtime": 1797211403.0365875,
+    "seen": 1797217876.87317,
+    "ast_hash": "f67088968280bce261e5ab0f58b311ab",
+    "semantic_hash": ""
+  },
+  ".agents/skills/ui-design-studio/SKILL.md": {
+    "mtime": 1797216698.3683739,
+    "seen": 1797217876.8731732,
+    "ast_hash": "eedcdff956ac1c751c53f29927bc321a",
+    "semantic_hash": ""
+  },
+  "GEMINI.md": {
+    "mtime": 1797217586.5162358,
+    "seen": 1797217876.8731759,
+    "ast_hash": "5c50cfad68025c67530c3c69dbd26866",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1797217638.9131095,
+    "seen": 1797217876.8731778,
+    "ast_hash": "08d29657f18d4ae447f6ddb18558f3f2",
+    "semantic_hash": ""
+  },
+  "cpp/fm1-modules/CMakeLists.txt": {
+    "mtime": 1797209918.8098397,
+    "seen": 1797217876.87318,
+    "ast_hash": "e5dfaafe82995ba5bf41b50e0ccbf927",
+    "semantic_hash": ""
+  },
+  "docs/FM1_COMMUNITY_FEATURES_MATRIX.md": {
+    "mtime": 1797211157.850047,
+    "seen": 1797217876.8731823,
+    "ast_hash": "553e0f6e107bbd4fd963dd3bcf6cfcd7",
+    "semantic_hash": ""
+  },
+  "docs/FM1_HARDWARE_SPECS_AND_MAPPING.md": {
+    "mtime": 1797217067.2792435,
+    "seen": 1797217876.8731842,
+    "ast_hash": "485bb7e6928455fe6d5ec91a573453e0",
+    "semantic_hash": ""
+  },
+  "studio/static/index.html": {
+    "mtime": 1797217425.1210597,
+    "seen": 1797217876.8731866,
+    "ast_hash": "bf3466ff6b89bdb143ef5c6d0b993fd4",
+    "semantic_hash": ""
+  },
+  "scripts/colab_suite.py": {
+    "mtime": 1797218195.39354,
+    "seen": 1797218295.4374466,
+    "ast_hash": "9a7d1904c2019a3061d0534268d22627",
+    "semantic_hash": "9a7d1904c2019a3061d0534268d22627"
   }
 }
