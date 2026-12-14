@@ -85,10 +85,10 @@
     "semantic_hash": "ac771e4364ed2792dc818ffca87a82b8"
   },
   "firmware/build_fm1_open_modular.py": {
-    "mtime": 1797210911.404119,
-    "seen": 1797217543.1949914,
-    "ast_hash": "b82c5b72f89f2e3228af4bce885d6d51",
-    "semantic_hash": "b82c5b72f89f2e3228af4bce885d6d51"
+    "mtime": 1797230843.4559093,
+    "seen": 1797231209.8667748,
+    "ast_hash": "da4bad9a4d2a04b5d183a3ecf9d22ffe",
+    "semantic_hash": ""
   },
   "firmware/rack_src/fm1_modular_rack.c": {
     "mtime": 1797217855.4134088,
@@ -97,10 +97,10 @@
     "semantic_hash": "49051ce7c71a0f92a5f56a390e76804d"
   },
   "mcp/fm1_studio_mcp.py": {
-    "mtime": 1797217232.830804,
-    "seen": 1797217543.1951532,
-    "ast_hash": "08e67870aa5811e102a0d00cf213ff9a",
-    "semantic_hash": "08e67870aa5811e102a0d00cf213ff9a"
+    "mtime": 1797230878.550938,
+    "seen": 1797231209.8667824,
+    "ast_hash": "9a1427f36fd6e191b711fc5ecdc039a4",
+    "semantic_hash": ""
   },
   "scripts/fetch-vendor.sh": {
     "mtime": 1797219418.8510666,
@@ -115,9 +115,9 @@
     "semantic_hash": "2768e9b891d2dcf0f62675738ef0d3dc"
   },
   "scripts/setup-env.sh": {
-    "mtime": 1797220588.876176,
-    "seen": 1797220606.1701772,
-    "ast_hash": "f8ba68ce8518633e5d5eb1670477e4b2",
+    "mtime": 1797231199.1587722,
+    "seen": 1797231209.8668041,
+    "ast_hash": "3d33d9e3d392935fd658a459ce1130d4",
     "semantic_hash": ""
   },
   "scripts/start-studio.sh": {
@@ -139,10 +139,10 @@
     "semantic_hash": "a5f41b8d0c364da4e4ce08116a52d9ee"
   },
   "studio/server.py": {
-    "mtime": 1797219773.50534,
-    "seen": 1797219887.506769,
-    "ast_hash": "d15837fcd869724f91fb8d35d66aed36",
-    "semantic_hash": "d15837fcd869724f91fb8d35d66aed36"
+    "mtime": 1797231167.8240464,
+    "seen": 1797231209.866815,
+    "ast_hash": "9cf40dd4b6fba7c4d543c3056acfd8a6",
+    "semantic_hash": ""
   },
   ".agents/skills/fm1-modular-dev/SKILL.md": {
     "mtime": 1797211403.0365875,
@@ -187,21 +187,27 @@
     "semantic_hash": ""
   },
   "studio/static/index.html": {
-    "mtime": 1797219666.5274148,
-    "seen": 1797219890.0559378,
-    "ast_hash": "ede78730e899d9e91d7657f87daca05a",
+    "mtime": 1797231068.3393955,
+    "seen": 1797231209.8668382,
+    "ast_hash": "aa4c551ca46070f36d5480d14b86ed9f",
     "semantic_hash": ""
   },
   "scripts/colab_suite.py": {
-    "mtime": 1797219705.6951816,
-    "seen": 1797219887.5056353,
-    "ast_hash": "b6c1174c62a4b30a825c4c24ee529063",
-    "semantic_hash": "b6c1174c62a4b30a825c4c24ee529063"
+    "mtime": 1797231444.9149055,
+    "seen": 1797231461.6888764,
+    "ast_hash": "b35389e05def7b057fa3e8cfd394936e",
+    "semantic_hash": ""
   },
   ".agents/skills/graphify-fm1-studio/SKILL.md": {
     "mtime": 1797220149.2788568,
     "seen": 1797220185.9452567,
     "ast_hash": "1f96b8103162eb068962607e0ad12a9c",
+    "semantic_hash": ""
+  },
+  "scripts/run_colab_notebook.py": {
+    "mtime": 1797230909.185587,
+    "seen": 1797231209.8668013,
+    "ast_hash": "21850526a641af037fdb6effa68c2b87",
     "semantic_hash": ""
   }
 }
