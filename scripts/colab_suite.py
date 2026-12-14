@@ -235,7 +235,7 @@ def build_and_emulate(
     build_info.setdefault("ok", True)
     build_info["target"] = target
 
-    emu_dir = ROOT_DIR / "build" / "emu_colab"
+    emu_dir = ROOT_DIR / "build" / f"emu_colab_{target}"
     (emu_dir / "work").mkdir(parents=True, exist_ok=True)
     wav_path = emu_dir / "out.wav"
     snap_arg = ",".join(str(s) for s in snaps)
