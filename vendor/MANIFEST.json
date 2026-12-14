@@ -1,0 +1,80 @@
+{
+  "description": "Reproducible upstream repository manifest hydrated by scripts/fetch-vendor.sh and /home/antigravity/env-setup.sh",
+  "fm1": [
+    { "repo": "m-vave/fm1_open", "dir": "vendor/fm1/fm1_open", "role": "Official M-VAVE FM-1 Open V14 template, binary SDK, and web workbench" },
+    { "repo": "MarcGoudy/guru-600", "dir": "vendor/fm1/guru-600", "role": "Guru-600 Prophet-600 FM-1 firmware (Rust emulator + C DSP + web editor)" },
+    { "repo": "joakimeriksson/fm1-dock", "dir": "vendor/fm1/fm1-dock", "role": "Modular flash-slot FM-1 firmware host & hot-swappable synth/FX add-ons" },
+    { "repo": "joakimeriksson/fm1-emu", "dir": "vendor/fm1/fm1-emu", "role": "Rust M-VAVE FM-1 emulator (Linux headless/live + browser WASM)" },
+    { "repo": "hugelton/Felucca", "dir": "vendor/fm1/Felucca", "role": "Foundational open-source custom FM-1 firmware framework" },
+    { "repo": "hugelton/felucca-bsp", "dir": "vendor/fm1/felucca-bsp", "role": "Hardware board support package for JieLi AC791N / FM-1" },
+    { "repo": "hugelton/Felucca-Engines", "dir": "vendor/fm1/Felucca-Engines", "role": "Fixed-point C99 synthesis engines (ANALOG, LOFI, TRIO, WHEEL, NOISE)" },
+    { "repo": "zvenson/dinghy", "dir": "vendor/fm1/dinghy", "role": "Minimal clean FM-1 firmware starter template (USB audio/MIDI/rescue)" },
+    { "repo": "charlesvestal/fm1-base", "dir": "vendor/fm1/fm1-base", "role": "Modular FM-1 base template with host simulator & browser emulator" },
+    { "repo": "cicloid/awesome-fm-1", "dir": "vendor/fm1/awesome-fm-1", "role": "Curated FM-1 firmware, tools, editors, and documentation directory" },
+    { "repo": "aroum/fm1-custom-fw", "dir": "vendor/fm1/fm1-custom-fw", "role": "M-VAVE FM-1 resource hub, SysEx tools & CLI flasher" },
+    { "repo": "AL-255/FM-1-RE", "dir": "vendor/fm1/FM-1-RE", "role": "FM-1 hardware reverse-engineering & OTA protocol documentation" },
+    { "repo": "Quixotic7/MvaveFM1-Designer", "dir": "vendor/fm1/MvaveFM1-Designer", "role": "Visual FM-1 panel, LED, knob & 240x240 screen JSON designer" },
+    { "repo": "thegiantsnail/fm1-workbench-public", "dir": "vendor/fm1/fm1-workbench", "role": "FM-1 Workbench, VST3/CLAP controller, and FM-1 MCP server" },
+    { "repo": "maxfridbe/mvave-fm1", "dir": "vendor/fm1/mvave-fm1-skills", "role": "AI agent skills & container recipes for FM-1 firmware" },
+    { "repo": "DimmKirr/fm1-playwright", "dir": "vendor/fm1/fm1-playwright", "role": "Playwright UI test harness for driving fm1-emu" },
+    { "repo": "jvitkauskas/pi32v2-isa", "dir": "vendor/fm1/pi32v2-isa", "role": "Open JieLi pi32v2 ISA reference, assembler, linker, LLVM docs" }
+  ],
+  "fm1_workbenches": [
+    { "repo": "benny-sparra/fm1-dx7-patch-importer", "dir": "vendor/fm1/workbenches/fm1-editor-librarian", "role": "FM-1 DX7 Browser Editor & Patch Librarian" },
+    { "repo": "hugelton/Felucca-WebApp", "dir": "vendor/fm1/workbenches/Felucca-WebApp", "role": "Felucca WebMIDI installer & editor workbench" },
+    { "repo": "jbschooley/Virtual-FM-1", "dir": "vendor/fm1/workbenches/Virtual-FM-1", "role": "Virtual FM-1 standalone & VST3/AU plugin with two-way hardware sync" },
+    { "repo": "konsumer/foma", "dir": "vendor/fm1/workbenches/foma", "role": "FM-1 Makers' Assistant single-file C + WASM live workbench" },
+    { "repo": "wero1414/atlas-fm-1", "dir": "vendor/fm1/workbenches/atlas-fm-1", "role": "FM-1 Firmware Atlas JSON catalog" }
+  ],
+  "fm1_recovery": [
+    { "repo": "jvitkauskas/m-flasher", "dir": "vendor/fm1/recovery/m-flasher", "role": "USB download-mode backup, restore & open bootloader flasher CLI" },
+    { "repo": "jvitkauskas/m-bootloader", "dir": "vendor/fm1/recovery/m-bootloader", "role": "Clean-room open bootloader with on-device recovery menu" },
+    { "repo": "kmplngj/fm1-bootloader", "dir": "vendor/fm1/recovery/fm1-bootloader", "role": "Readable C reconstruction of FM-1 stock bootloader" },
+    { "repo": "Quixotic7/MvaveFM1Unbricker", "dir": "vendor/fm1/recovery/MvaveFM1Unbricker", "role": "Python unbricker for soft-bricked FM-1 over USB" },
+    { "repo": "kurogedelic/FM-1-transporter", "dir": "vendor/fm1/recovery/FM-1-transporter", "role": "RP2040 full-flash dumper & recovery hardware tool" },
+    { "repo": "kagaimiq/jl-uboot-tool", "dir": "vendor/fm1/recovery/jl-uboot-tool", "role": "JieLi mask-ROM flasher & dumper" },
+    { "repo": "kagaimiq/jl-misctools", "dir": "vendor/fm1/recovery/jl-misctools", "role": "JieLi SoC misc binary utilities" },
+    { "repo": "fuleo/fm1-linux-update", "dir": "vendor/fm1/recovery/fm1-linux-update", "role": "Verified Linux USB-MIDI firmware updater" },
+    { "repo": "KingParamount/fm1-factory-presets", "dir": "vendor/fm1/recovery/fm1-factory-presets", "role": "Recovered 128 FM-1 factory presets & SysEx protocol docs" },
+    { "url": "https://thefirmwarehub.com/rescue/fm1_rescue.py", "file": "vendor/fm1/recovery/fm1_rescue.py", "role": "FM-1 Firmware Hub Linux mask-ROM rescue script" }
+  ],
+  "fm1_build_tools": [
+    { "repo": "zvenson/fm1-build", "dir": "vendor/fm1/build-tools/fm1-build", "role": "Official Firmware Hub reproducible build & attestation workflow" },
+    { "repo": "DimmKirr/setup-fm1-toolchain", "dir": "vendor/fm1/build-tools/setup-fm1-toolchain", "role": "CI action for JieLi AC79 SDK + pi32v2 toolchain" },
+    { "repo": "DimmKirr/setup-fm1-emulator", "dir": "vendor/fm1/build-tools/setup-fm1-emulator", "role": "CI action for fm1-emu automated UI/audio tests" },
+    { "repo": "simonjohansson/fm1-emulator", "dir": "vendor/fm1/build-tools/fm1-emulator-rs", "role": "Alternative Rust desktop FM-1 emulator (.fwsc/.elf/.bin)" }
+  ],
+  "vcv": [
+    { "sdk_url": "https://vcvrack.com/downloads/Rack-SDK-2.6.6-lin-x64.zip", "dir": "vendor/vcv/Rack-SDK", "role": "VCV Rack 2.6.6 Linux x64 Plugin SDK" },
+    { "rack_free_url": "https://vcvrack.com/downloads/RackFree-2.6.6-lin-x64.zip", "dir": "vendor/vcv/Rack2Free", "role": "VCV Rack 2.6.6 Free Linux x64 runtime (drop licensed Pro binary in vendor/vcv/Rack2Pro/)" },
+    { "repo": "VCVRack/Rack", "dir": "vendor/vcv/Rack", "role": "VCV Rack 2 virtual Eurorack engine source" },
+    { "repo": "VCVRack/library", "dir": "vendor/vcv/library", "role": "Official VCV Library manifest database for ALL VCV Rack 2 plugins & open-source repos" },
+    { "repo": "VCVRack/rack-plugin-toolchain", "dir": "vendor/vcv/rack-plugin-toolchain", "role": "Official VCV Rack 2 cross-platform plugin build toolchain" },
+    { "repo": "VCVRack/VCV-Prototype", "dir": "vendor/vcv/VCV-Prototype", "role": "VCV Prototype scripting module (JS/Lua/Vult/Faust/PureData)" },
+    { "repo": "VCVRack/VCV-Recorder", "dir": "vendor/vcv/VCV-Recorder", "role": "VCV Recorder audio/video module source" },
+    { "repo": "VCVRack/Fundamental", "dir": "vendor/vcv/Fundamental", "role": "VCV Fundamental modular synth modules (VCO, VCF, ADSR, LFO, VCA, Mixer)" },
+    { "repo": "VCVRack/AudibleInstruments", "dir": "vendor/vcv/AudibleInstruments", "role": "Mutable Instruments Eurorack modules for VCV Rack (Braids, Plaits, Clouds, Rings)" },
+    { "repo": "VCVRack/Befaco", "dir": "vendor/vcv/Befaco", "role": "Befaco Eurorack modules for VCV Rack" },
+    { "repo": "VCVRack/ESeries", "dir": "vendor/vcv/ESeries", "role": "Synthesis Technology wavetable/DSP modules for VCV Rack" },
+    { "repo": "VCVRack/pichenettes-eurorack", "dir": "vendor/vcv/pichenettes-eurorack", "role": "Original Mutable Instruments embedded C++ Eurorack firmware & DSP" },
+    { "repo": "bogaudio/BogaudioModules", "dir": "vendor/vcv/BogaudioModules", "role": "Bogaudio clean C++ VCV Rack modular DSP modules" },
+    { "repo": "surge-synthesizer/surge-rack", "dir": "vendor/vcv/surge-rack", "role": "Surge XT VCV Rack 2 modules (oscillators, filters, FX)" },
+    { "repo": "ValleyAudio/ValleyRackFree", "dir": "vendor/vcv/modules/ValleyRackFree", "role": "Valley Audio VCV Rack modules (Plateau reverb, Terrorform wavetable, Dexter FM)" },
+    { "repo": "MarcBoule/MindMeldModular", "dir": "vendor/vcv/modules/MindMeldModular", "role": "MindMeld MixMaster, EQMaster, ShapeMaster VCV Rack modules" },
+    { "repo": "MarcBoule/ImpromptuModular", "dir": "vendor/vcv/modules/ImpromptuModular", "role": "Impromptu Clocked, PhraseSeq, Foundry sequencers for VCV Rack" },
+    { "repo": "jatinchowdhury18/ChowDSP-VCV", "dir": "vendor/vcv/modules/ChowDSP-VCV", "role": "ChowDSP tape saturation, phaser & nonlinear filters for VCV Rack" },
+    { "repo": "modlfo/VultModules", "dir": "vendor/vcv/modules/VultModules", "role": "Vult DSP modules (analog filters, oscillators, distortion) for VCV Rack" },
+    { "repo": "countmodula/VCVRackPlugins", "dir": "vendor/vcv/modules/CountModula", "role": "Count Modula utilities, sequencers, envelopes & switch modules" },
+    { "repo": "stoermelder/vcvrack-packone", "dir": "vendor/vcv/modules/PackOne", "role": "Stoermelder PackOne CV mapping, MIDI-CAT, Strip, Transit & preset modules" }
+  ],
+  "dsp": [
+    { "repo": "electro-smith/DaisySP", "dir": "vendor/dsp/DaisySP", "role": "Embedded C++ audio DSP library (oscillators, Moog/SVF filters, FX, drums)" },
+    { "repo": "surge-synthesizer/sst-filters", "dir": "vendor/dsp/sst-filters", "role": "Surge Synth Team C++ filter library" },
+    { "repo": "surge-synthesizer/sst-effects", "dir": "vendor/dsp/sst-effects", "role": "Surge Synth Team C++ audio effects library" },
+    { "repo": "surge-synthesizer/sst-waveshapers", "dir": "vendor/dsp/sst-waveshapers", "role": "Surge Synth Team C++ nonlinear waveshapers" },
+    { "repo": "Signalsmith-Audio/dsp", "dir": "vendor/dsp/signalsmith-dsp", "role": "Header-only C++ DSP (FFT, filters, delays, envelopes, spectral)" },
+    { "repo": "airwindows/airwindows", "dir": "vendor/dsp/airwindows", "role": "Hundreds of MIT-licensed C++ audio FX, saturation, reverb & filter algorithms" },
+    { "repo": "SamiPerttu/fundsp", "dir": "vendor/dsp/fundsp", "role": "Pure-Rust audio DSP synthesis and processing graph library" },
+    { "repo": "robbert-vdh/nih-plug", "dir": "vendor/dsp/nih-plug", "role": "Rust VST3/CLAP audio plugin framework" }
+  ]
+}
